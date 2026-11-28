@@ -522,6 +522,10 @@ void main() {
       size: const Size(320, 568),
       lang: 'en',
     );
+    // Category list first (2026-11-28 layout): open the first dua's
+    // category, then expand its card.
+    await tester.tap(find.text(tr('Daily Dhikr')));
+    await pumpFrames(tester);
     await tester.tap(find.text(tr(duas.first.title)));
     await pumpFrames(tester);
     await scrollThrough(tester);

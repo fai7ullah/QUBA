@@ -375,7 +375,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final surah = _surah;
     final audio = AudioService.instance;
     return Scaffold(
-      body: QubaBackground(
+      // Brown Juz-book paper behind the verse cards (Umar, 2026-11-28).
+      body: PaperBackground(
         child: SafeArea(
           child: AnimatedBuilder(
             animation: _audioListenable,

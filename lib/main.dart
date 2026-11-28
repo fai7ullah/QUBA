@@ -242,10 +242,12 @@ class _ShellState extends State<Shell> {
   }
 }
 
-/// Floating liquid-glass bottom navigation (Umar's brief): four tabs
-/// — Home, Quran, Extras, Settings — in one wide frosted pill; the
-/// active tab gets a soft emerald glass highlight and a green
-/// underline. (Prayer opens from Home; it has no tab.)
+/// Floating liquid-glass bottom navigation (Alidoost reference,
+/// Umar 2026-11-28): four tabs — Home, Quran, Extras, Settings — in
+/// one frosted pill; the selected tab sits under a large clear
+/// convex lens bubble that extends beyond the bar's top and bottom
+/// and magnifies the icon + label beneath it, gliding across tabs
+/// on selection. (Prayer opens from Home; it has no tab.)
 class _GlassNavBar extends StatelessWidget {
   const _GlassNavBar({required this.tab, required this.onTab});
   final int tab;
@@ -258,6 +260,9 @@ class _GlassNavBar extends StatelessWidget {
     (Icons.settings_rounded, 'settings'),
   ];
 
+  static const double _barHeight = 62;
+  static const double _lensHeight = 88;
+
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
@@ -265,153 +270,224 @@ class _GlassNavBar extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(38),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: Container(
-              height: 78,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: p.dark
-                      ? [const Color(0xD90E4A38), const Color(0xC9083528)]
-                      : [
-                          Colors.white.withValues(alpha: 0.52),
-                          const Color(0xFFE6F6EC).withValues(alpha: 0.40),
-                        ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(38),
-                border: Border.all(
-                  color: p.dark
-                      ? Colors.white.withValues(alpha: 0.28)
-                      : Colors.white.withValues(alpha: 0.85),
-                  width: 1.2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: p.dark
-                        ? p.shadow
-                        : const Color(0xFF146441).withValues(alpha: 0.12),
-                    blurRadius: 35,
-                    offset: const Offset(0, 12),
-                  ),
-                ],
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final itemW = constraints.maxWidth / _items.length;
-                  final isRtl = Directionality.of(context) == TextDirection.rtl;
-                  // In RTL the visual order mirrors: index 0 is on the right.
-                  final visualTab = isRtl ? _items.length - 1 - tab : tab;
-                  return Stack(
-                    children: [
-                      // Specular highlight along the top glass edge.
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        height: 26,
-                        child: IgnorePointer(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Colors.white.withValues(
-                                    alpha: p.dark ? 0.14 : 0.5,
-                                  ),
-                                  Colors.white.withValues(alpha: 0),
-                                ],
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // Active tab highlight with its underline.
-                      AnimatedPositioned(
-                        duration: const Duration(milliseconds: 300),
-                        curve: Curves.easeOutCubic,
-                        left: visualTab * itemW + 3,
-                        top: 3,
-                        width: itemW - 6,
-                        height: 72,
+        child: SizedBox(
+          height: _lensHeight + 4,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final itemW = constraints.maxWidth / _items.length;
+              final isRtl = Directionality.of(context) == TextDirection.rtl;
+              // In RTL the visual order mirrors: index 0 is on the right.
+              final visualTab = isRtl ? _items.length - 1 - tab : tab;
+              final lensW = itemW * 0.94;
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // The frosted pill bar.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: (_lensHeight - _barHeight) / 2 + 2,
+                    height: _barHeight,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(34),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
                         child: Container(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: p.dark
-                                  ? [p.activeFill, p.activeFill]
+                                  ? [
+                                      const Color(0xD90E4A38),
+                                      const Color(0xC9083528),
+                                    ]
                                   : [
-                                      const Color(0xFFD9F2E2)
-                                          .withValues(alpha: 0.85),
-                                      const Color(0xFFBFE8CF)
-                                          .withValues(alpha: 0.70),
+                                      Colors.white.withValues(alpha: 0.52),
+                                      const Color(0xFFE6F6EC)
+                                          .withValues(alpha: 0.40),
                                     ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
-                            borderRadius: BorderRadius.circular(36),
+                            borderRadius: BorderRadius.circular(34),
                             border: Border.all(
                               color: p.dark
-                                  ? p.activeText.withValues(alpha: 0.25)
-                                  : Colors.white.withValues(alpha: 0.9),
+                                  ? Colors.white.withValues(alpha: 0.42)
+                                  : Colors.white.withValues(alpha: 0.85),
                               width: 1.2,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: p.shadow,
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
+                                color: p.dark
+                                    ? p.shadow
+                                    : const Color(0xFF146441)
+                                          .withValues(alpha: 0.12),
+                                blurRadius: 35,
+                                offset: const Offset(0, 12),
                               ),
                             ],
                           ),
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Container(
-                              width: 58,
-                              height: 4,
-                              margin: const EdgeInsets.only(bottom: 4),
-                              decoration: BoxDecoration(
-                                color: p.dark ? p.activeText : p.emerald,
-                                borderRadius: BorderRadius.circular(2),
+                          child: Stack(
+                            children: [
+                              // Specular highlight along the top edge.
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                height: 22,
+                                child: IgnorePointer(
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [
+                                          Colors.white.withValues(
+                                            alpha: p.dark ? 0.18 : 0.5,
+                                          ),
+                                          Colors.white.withValues(alpha: 0),
+                                        ],
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
+                              Row(
+                                children: [
+                                  for (var i = 0; i < _items.length; i++)
+                                    Expanded(
+                                      child: _NavItem(
+                                        icon: _items[i].$1,
+                                        label: tr(_items[i].$2),
+                                        active: i == tab,
+                                        onTap: () => onTab(i),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      // Thin gold separators between the tabs.
-                      for (var i = 1; i < _items.length; i++)
-                        Positioned(
-                          left: itemW * i,
-                          top: 14,
-                          bottom: 14,
-                          width: 1,
-                          child: ColoredBox(
-                            color: Colors.black.withValues(alpha: 0.07),
-                          ),
-                        ),
-                      Row(
-                        children: [
-                          for (var i = 0; i < _items.length; i++)
-                            Expanded(
-                              child: _NavItem(
-                                icon: _items[i].$1,
-                                label: tr(_items[i].$2),
-                                active: i == tab,
-                                onTap: () => onTab(i),
-                              ),
-                            ),
-                        ],
+                    ),
+                  ),
+                  // The magnifying lens over the selected tab. It
+                  // renders the active icon + label enlarged inside a
+                  // glossy convex bubble; the base row leaves that
+                  // slot empty so nothing is drawn twice.
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 340),
+                    curve: Curves.easeOutCubic,
+                    left: visualTab * itemW + (itemW - lensW) / 2,
+                    top: 2,
+                    width: lensW,
+                    height: _lensHeight,
+                    child: IgnorePointer(
+                      child: _NavLens(
+                        icon: _items[tab].$1,
+                        label: tr(_items[tab].$2),
                       ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The clear convex lens bubble: glossy rim, specular highlight,
+/// emerald glow, and the tab's icon + label magnified inside it.
+class _NavLens extends StatelessWidget {
+  const _NavLens({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = QubaPalette.of(context);
+    final activeColor = p.dark ? p.activeText : p.emerald;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(46),
+        gradient: RadialGradient(
+          center: const Alignment(-0.3, -0.45),
+          radius: 1.05,
+          colors: [
+            Colors.white.withValues(alpha: p.dark ? 0.30 : 0.55),
+            Colors.white.withValues(alpha: p.dark ? 0.10 : 0.22),
+            p.emerald.withValues(alpha: p.dark ? 0.16 : 0.10),
+          ],
+          stops: const [0.0, 0.6, 1.0],
+        ),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: p.dark ? 0.65 : 0.95),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: p.emerald.withValues(alpha: p.dark ? 0.35 : 0.22),
+            blurRadius: 18,
+            spreadRadius: 1,
+          ),
+          BoxShadow(
+            color: p.shadow,
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          // Specular highlight, upper-left of the lens.
+          Positioned(
+            top: 8,
+            left: 12,
+            width: 34,
+            height: 16,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.white.withValues(alpha: 0.75),
+                      Colors.white.withValues(alpha: 0),
                     ],
-                  );
-                },
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+          // Magnified tab content.
+          Center(
+            child: Transform.scale(
+              scale: 1.22,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 24, color: activeColor),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: activeColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -432,68 +508,37 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
-    final iconColor = active
-        ? (p.dark ? p.activeText : p.emerald)
-        : (p.dark ? p.muted : const Color(0xFF1F2A23));
-    final labelColor = active
-        ? (p.dark ? p.activeText : p.emerald)
-        : (p.dark ? p.muted : const Color(0xFF4A4D45));
     return InkWell(
       borderRadius: BorderRadius.circular(31),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 5),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Glass bubble icon holder on every tab (the reference's
-            // floating pill nav); the active bubble glows mint.
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  center: const Alignment(-0.4, -0.5),
-                  colors: p.dark
-                      ? [const Color(0x4034D399), const Color(0x1A34D399)]
-                      : active
-                      ? [
-                          Colors.white.withValues(alpha: 0.98),
-                          const Color(0xFFDFF3E7),
-                        ]
-                      : [
-                          Colors.white.withValues(alpha: 0.85),
-                          Colors.white.withValues(alpha: 0.45),
-                        ],
-                ),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: p.dark ? 0.3 : 0.9),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF146441).withValues(alpha: 0.10),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
+      child: SizedBox(
+        height: _GlassNavBar._barHeight,
+        // The active slot stays empty: the lens above it shows the
+        // magnified icon + label.
+        child: active
+            ? const SizedBox.expand()
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 24,
+                    color: p.dark ? p.muted : const Color(0xFF1F2A23),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.1,
+                      fontWeight: FontWeight.w500,
+                      color: p.dark ? p.muted : const Color(0xFF4A4D45),
+                    ),
                   ),
                 ],
               ),
-              child: Icon(icon, size: 24, color: iconColor),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.1,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                color: labelColor,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

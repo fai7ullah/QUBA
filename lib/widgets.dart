@@ -148,7 +148,7 @@ class GlassCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(radius),
               border: Border.all(
                 color: p.dark
-                    ? Colors.white.withValues(alpha: 0.28)
+                    ? Colors.white.withValues(alpha: 0.42)
                     : Colors.white.withValues(alpha: 0.9),
                 width: 1.4,
               ),
@@ -164,7 +164,7 @@ class GlassCard extends StatelessWidget {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(radius - 1.4),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: p.dark ? 0.10 : 0.38),
+                  color: Colors.white.withValues(alpha: p.dark ? 0.18 : 0.38),
                   width: 1,
                 ),
               ),
@@ -184,7 +184,7 @@ class GlassCard extends StatelessWidget {
                   center: Alignment.topLeft,
                   radius: 1.1,
                   colors: [
-                    Colors.white.withValues(alpha: p.dark ? 0.10 : 0.34),
+                    Colors.white.withValues(alpha: p.dark ? 0.16 : 0.34),
                     Colors.white.withValues(alpha: 0),
                   ],
                 ),
@@ -203,7 +203,7 @@ class GlassCard extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    Colors.white.withValues(alpha: p.dark ? 0.16 : 0.55),
+                    Colors.white.withValues(alpha: p.dark ? 0.24 : 0.55),
                     Colors.white.withValues(alpha: 0),
                   ],
                   begin: Alignment.topCenter,
@@ -379,6 +379,243 @@ class GlassBubble extends StatelessWidget {
       child: Center(child: child),
     );
   }
+}
+
+/// Frosted-glass toggle switch (Umar's reference): a clear glossy
+/// glass track with a bright rim; the thumb is a glass sphere with a
+/// specular highlight, ringed in vibrant emerald with a soft glow
+/// when on. Same tap target and semantics as a Material switch.
+class GlassSwitch extends StatelessWidget {
+  const GlassSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = QubaPalette.of(context);
+    final enabled = onChanged != null;
+    return Semantics(
+      toggled: value,
+      button: true,
+      enabled: enabled,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? () => onChanged!(!value) : null,
+        child: Opacity(
+          opacity: enabled ? 1 : 0.45,
+          child: SizedBox(
+            width: 56,
+            height: 34,
+            child: Stack(
+              children: [
+                // Glass track.
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(17),
+                      gradient: LinearGradient(
+                        colors: value
+                            ? [
+                                p.emerald.withValues(alpha: 0.55),
+                                p.emeraldDeep.withValues(alpha: 0.75),
+                              ]
+                            : [
+                                Colors.white.withValues(
+                                  alpha: p.dark ? 0.14 : 0.55,
+                                ),
+                                Colors.white.withValues(
+                                  alpha: p.dark ? 0.05 : 0.30,
+                                ),
+                              ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      border: Border.all(
+                        color: value
+                            ? p.emerald.withValues(alpha: 0.9)
+                            : Colors.white.withValues(
+                                alpha: p.dark ? 0.35 : 0.85,
+                              ),
+                        width: 1.2,
+                      ),
+                      boxShadow: [
+                        if (value)
+                          BoxShadow(
+                            color: p.emerald.withValues(alpha: 0.45),
+                            blurRadius: 12,
+                            spreadRadius: 1,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                // Track specular sheen.
+                Positioned(
+                  top: 1,
+                  left: 6,
+                  right: 6,
+                  height: 12,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.white.withValues(alpha: 0.35),
+                            Colors.white.withValues(alpha: 0),
+                          ],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // Glass thumb sphere.
+                AnimatedAlign(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  alignment: value
+                      ? Alignment.centerRight
+                      : Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: RadialGradient(
+                          center: const Alignment(-0.35, -0.45),
+                          colors: [
+                            Colors.white.withValues(alpha: 0.95),
+                            Colors.white.withValues(alpha: 0.55),
+                            value
+                                ? p.emerald.withValues(alpha: 0.65)
+                                : Colors.white.withValues(alpha: 0.25),
+                          ],
+                          stops: const [0.0, 0.55, 1.0],
+                        ),
+                        border: Border.all(
+                          color: value
+                              ? p.emerald
+                              : Colors.white.withValues(alpha: 0.8),
+                          width: 1.3,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: p.shadow,
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Align(
+                        alignment: const Alignment(-0.35, -0.5),
+                        child: Container(
+                          width: 9,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(6),
+                            color: Colors.white.withValues(alpha: 0.85),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Brown paper background for the Quran reading pages — a subtle
+/// printed-Juz-book feel: warm brown gradient with fine paper
+/// speckles. Dark theme gets a deep brown page; light theme a cream
+/// page. Text stays fully readable in both.
+class PaperBackground extends StatelessWidget {
+  const PaperBackground({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = QubaPalette.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: p.dark
+              ? const [Color(0xFF2A1E12), Color(0xFF211710), Color(0xFF2A1E12)]
+              : const [Color(0xFFF8EEDA), Color(0xFFF3E5C8), Color(0xFFF8EEDA)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          RepaintBoundary(
+            child: IgnorePointer(
+              child: CustomPaint(
+                painter: PaperTexturePainter(dark: p.dark),
+                size: Size.infinite,
+              ),
+            ),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// Fine deterministic paper speckles + fibres, drawn once.
+class PaperTexturePainter extends CustomPainter {
+  const PaperTexturePainter({required this.dark});
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Deterministic pseudo-random scatter (seeded LCG) so the texture
+    // never shimmers between frames.
+    var seed = 1234567;
+    double next() {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    }
+
+    final speckle = Paint()
+      ..color = dark
+          ? const Color(0xFFD9B98A).withValues(alpha: 0.05)
+          : const Color(0xFF8A6A3B).withValues(alpha: 0.06);
+    for (var i = 0; i < 260; i++) {
+      final x = next() * size.width;
+      final y = next() * size.height;
+      canvas.drawCircle(Offset(x, y), 0.6 + next() * 1.1, speckle);
+    }
+    final fibre = Paint()
+      ..color = dark
+          ? const Color(0xFFD9B98A).withValues(alpha: 0.04)
+          : const Color(0xFF8A6A3B).withValues(alpha: 0.045)
+      ..strokeWidth = 0.7;
+    for (var i = 0; i < 60; i++) {
+      final x = next() * size.width;
+      final y = next() * size.height;
+      final len = 4 + next() * 9;
+      canvas.drawLine(Offset(x, y), Offset(x + len, y + len * 0.25), fibre);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant PaperTexturePainter oldDelegate) =>
+      oldDelegate.dark != dark;
 }
 
 /// Gold line — 8-point star — gold line, as between the Next Prayer card

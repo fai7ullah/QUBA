@@ -340,17 +340,29 @@ class _AzkarScreenState extends State<AzkarScreen> {
             tr('azkar_reminders_hint'),
             style: TextStyle(fontSize: 12.5, color: p.muted),
           ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(tr('azkar_morning')),
-            value: appState.azkarMorningNotify,
-            onChanged: (v) => _toggleReminder(true, v),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Row(
+              children: [
+                Expanded(child: Text(tr('azkar_morning'))),
+                GlassSwitch(
+                  value: appState.azkarMorningNotify,
+                  onChanged: (v) => _toggleReminder(true, v),
+                ),
+              ],
+            ),
           ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(tr('azkar_evening')),
-            value: appState.azkarEveningNotify,
-            onChanged: (v) => _toggleReminder(false, v),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Row(
+              children: [
+                Expanded(child: Text(tr('azkar_evening'))),
+                GlassSwitch(
+                  value: appState.azkarEveningNotify,
+                  onChanged: (v) => _toggleReminder(false, v),
+                ),
+              ],
+            ),
           ),
         ],
       ),

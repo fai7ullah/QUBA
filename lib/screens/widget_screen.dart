@@ -70,21 +70,42 @@ class _WidgetScreenState extends State<WidgetScreen> {
               GlassCard(
                 child: Column(
                   children: [
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      secondary: Icon(
-                        Icons.widgets_rounded,
-                        size: 28,
-                        color: p.emerald,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.widgets_rounded,
+                            size: 28,
+                            color: p.emerald,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tr('widget_enable'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  tr('widget_enable_desc'),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: p.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          GlassSwitch(
+                            value: _enabled,
+                            onChanged: _loaded ? _toggle : null,
+                          ),
+                        ],
                       ),
-                      title: Text(
-                        tr('widget_enable'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(tr('widget_enable_desc')),
-                      value: _enabled,
-                      onChanged: _loaded ? _toggle : null,
                     ),
                     const SizedBox(height: 8),
                     SizedBox(

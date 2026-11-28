@@ -423,18 +423,26 @@ class SettingsScreen extends StatelessWidget {
                   'Maghrib',
                   'Isha',
                 ])
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    secondary: PrayerMedallion(
-                      icon: prayerIcon(name),
-                      size: 34,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: Row(
+                      children: [
+                        PrayerMedallion(icon: prayerIcon(name), size: 34),
+                        const SizedBox(width: 14),
+                        Expanded(child: Text(trPrayer(name))),
+                        GlassSwitch(
+                          value: appState.prayerNotify[name] ?? false,
+                          onChanged: (v) async {
+                            appState.update(
+                              () => appState.prayerNotify[name] = v,
+                            );
+                            await NotificationService.instance.scheduleAll(
+                              appState,
+                            );
+                          },
+                        ),
+                      ],
                     ),
-                    title: Text(trPrayer(name)),
-                    value: appState.prayerNotify[name] ?? false,
-                    onChanged: (v) async {
-                      appState.update(() => appState.prayerNotify[name] = v);
-                      await NotificationService.instance.scheduleAll(appState);
-                    },
                   ),
                 const SizedBox(height: 6),
                 Text(

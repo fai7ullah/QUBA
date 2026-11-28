@@ -401,7 +401,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
             ),
-            Switch(value: _athanOn, onChanged: _setAthan),
+            GlassSwitch(value: _athanOn, onChanged: _setAthan),
           ],
         ),
       ),

@@ -292,7 +292,7 @@ void main() {
     final third = tester.getSize(find.byKey(const ValueKey('name-card-3')));
     expect(first, second);
     expect(second, third);
-    expect(first.height, 124);
+    expect(first.height, 152); // bigger body (Umar, 2026-11-28)
   });
 
   testWidgets('Extras opens the redesigned 99 Names page at 320px', (
@@ -318,7 +318,7 @@ void main() {
     final third = tester.getSize(find.byKey(const Key('name-card-3')));
     expect(first, second);
     expect(second, third);
-    expect(first.height, 124);
+    expect(first.height, 152); // bigger body (Umar, 2026-11-28)
     expect(find.byIcon(Icons.play_arrow_rounded), findsWidgets);
 
     // A name session plays through the bottom player and survives

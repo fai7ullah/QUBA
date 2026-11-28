@@ -12,7 +12,10 @@ class AppState extends ChangeNotifier {
   static const double kabulLat = 34.5553;
   static const double kabulLng = 69.2075;
 
-  ThemeMode themeMode = ThemeMode.system;
+  // Dark is the main look (Umar, 2026-11-28): dark background, white
+  // text, so the liquid glass reads properly. Light stays available
+  // in Settings.
+  ThemeMode themeMode = ThemeMode.dark;
   String calcMethod = 'mwl'; // a PrayerMethod id (see prayer_calc.dart)
   bool asrHanafi = true;
 
@@ -129,8 +132,8 @@ class AppState extends ChangeNotifier {
     final p = await SharedPreferences.getInstance();
     themeMode = switch (p.getString('themeMode')) {
       'light' => ThemeMode.light,
-      'dark' => ThemeMode.dark,
-      _ => ThemeMode.system,
+      'system' => ThemeMode.system,
+      _ => ThemeMode.dark,
     };
     calcMethod = p.getString('calcMethod') ?? 'mwl';
     asrHanafi = p.getBool('asrHanafi') ?? true;

@@ -196,9 +196,10 @@ class _NamesScreenState extends State<NamesScreen> {
                               gridDelegate:
                                   const SliverGridDelegateWithFixedCrossAxisCount(
                                     crossAxisCount: 3,
-                                    mainAxisSpacing: 14,
+                                    mainAxisSpacing: 16,
                                     crossAxisSpacing: 12,
-                                    mainAxisExtent: 124,
+                                    // Bigger body (Umar, 2026-11-28).
+                                    mainAxisExtent: 152,
                                   ),
                               itemCount: filtered.length,
                               itemBuilder: (context, i) {
@@ -209,17 +210,6 @@ class _NamesScreenState extends State<NamesScreen> {
                             ),
                       ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Text(
-                  tr('names_audio_credit'),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 10.5, color: p.muted),
-                ),
-              ),
-              const SizedBox(height: 4),
               // Full-width mosque-silhouette footer band, as in the
               // reference: domes/minarets over a green wave.
               SizedBox(
@@ -264,20 +254,20 @@ class _NamesScreenState extends State<NamesScreen> {
             Row(
               children: [
                 GlassCard(
-                  radius: 22,
-                  padding: const EdgeInsets.all(9),
+                  radius: 20,
+                  padding: const EdgeInsets.all(7),
                   onTap: () => Navigator.of(context).maybePop(),
                   child: Icon(
                     Icons.arrow_back_ios_new_rounded,
-                    size: 18,
+                    size: 16,
                     color: p.emerald,
                   ),
                 ),
               ],
             ),
             SizedBox(
-              width: 64,
-              height: 36,
+              width: 44,
+              height: 25,
               child: CustomPaint(
                 painter: ArchLogoPainter(outline: p.emerald, dome: p.emerald),
               ),
@@ -289,20 +279,20 @@ class _NamesScreenState extends State<NamesScreen> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 29,
+                fontSize: 22,
                 fontWeight: FontWeight.w900,
                 height: 1.15,
                 color: p.dark ? p.ink : const Color(0xFF0B3D2A),
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 7),
             Row(
               children: [
                 _pillLine(p),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 7,
+                    horizontal: 14,
+                    vertical: 5,
                   ),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
@@ -325,7 +315,7 @@ class _NamesScreenState extends State<NamesScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 14.5,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
@@ -346,12 +336,12 @@ class _NamesScreenState extends State<NamesScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 CustomPaint(
-                  size: const Size(30, 66),
+                  size: const Size(22, 48),
                   painter: const _LanternPainter(),
                 ),
                 const SizedBox(width: 6),
                 CustomPaint(
-                  size: const Size(38, 88),
+                  size: const Size(28, 64),
                   painter: const _LanternPainter(),
                 ),
               ],
@@ -446,7 +436,7 @@ class _NamesScreenState extends State<NamesScreen> {
                 // Fixed-height Arabic slot: the name can never
                 // overlap the transliteration below it.
                 SizedBox(
-                  height: 44,
+                  height: 58,
                   child: Center(
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
@@ -455,7 +445,7 @@ class _NamesScreenState extends State<NamesScreen> {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: 'AmiriQuran',
-                          fontSize: 27,
+                          fontSize: 33,
                           height: 1.35,
                           color: p.ink,
                         ),
@@ -463,7 +453,7 @@ class _NamesScreenState extends State<NamesScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
@@ -471,7 +461,7 @@ class _NamesScreenState extends State<NamesScreen> {
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                       color: p.dark ? p.muted : const Color(0xFF14532D),
                     ),
@@ -484,7 +474,7 @@ class _NamesScreenState extends State<NamesScreen> {
         ),
         // Number badge overlapping the top edge.
         Positioned(
-          top: -11,
+          top: -13,
           left: 0,
           right: 0,
           child: Center(child: _numberBadge(p, number)),
@@ -516,12 +506,12 @@ class _NamesScreenState extends State<NamesScreen> {
               return IconButton(
                 icon: Icon(
                   playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                  size: 18,
+                  size: 21,
                 ),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(
-                  minWidth: 30,
-                  minHeight: 30,
+                  minWidth: 36,
+                  minHeight: 36,
                 ),
                 style: IconButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -545,13 +535,13 @@ class _NamesScreenState extends State<NamesScreen> {
 
   Widget _numberBadge(QubaPalette p, int number) {
     return SizedBox(
-      width: 34,
-      height: 34,
+      width: 40,
+      height: 40,
       child: Stack(
         alignment: Alignment.center,
         children: [
           CustomPaint(
-            size: const Size(34, 34),
+            size: const Size(40, 40),
             painter: Star8Painter(
               fill: p.emerald,
               stroke: Colors.white.withValues(alpha: 0.85),
@@ -561,7 +551,7 @@ class _NamesScreenState extends State<NamesScreen> {
           Text(
             '$number',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 13.5,
               fontWeight: FontWeight.w800,
               color: p.onEmerald,
             ),

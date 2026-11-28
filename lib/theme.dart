@@ -25,13 +25,14 @@ class QubaColors {
   static const mintActive = Color(0xFFDDF4E5);
   static const mintActiveText = emerald;
 
-  // Dark (emerald-black)
+  // Dark (emerald-black) — the main look since 2026-11-28: dark
+  // background, white text, so the liquid glass reads properly.
   static const nightBg = Color(0xFF04241C);
   static const nightSecondary = Color(0xFF062E24);
   static const nightCard = Color(0x8C0A3C2C);
-  static const nightBorder = Color(0x29FFFFFF);
-  static const nightText = Color(0xFFF4EFE3);
-  static const nightMuted = Color(0xFF9DB8AB);
+  static const nightBorder = Color(0x4DFFFFFF);
+  static const nightText = Color(0xFFFFFFFF);
+  static const nightMuted = Color(0xFFB9CFC2);
   static const nightActive = Color(0x2E34D399);
   static const nightActiveText = Color(0xFF6EE7B7);
 }
@@ -115,6 +116,46 @@ class QubaPalette {
       : lightPalette;
 }
 
+/// Frosted-glass button styling (Umar's toggle reference): glossy
+/// emerald glass with a bright rim for filled buttons, clear glass
+/// for outlined/text buttons. Tap targets stay Material-sized.
+FilledButtonThemeData _glassFilledButton(bool dark) => FilledButtonThemeData(
+  style: FilledButton.styleFrom(
+    backgroundColor: dark
+        ? QubaColors.emeraldBright.withValues(alpha: 0.85)
+        : QubaColors.emerald.withValues(alpha: 0.92),
+    foregroundColor: Colors.white,
+    elevation: 0,
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(18),
+      side: BorderSide(
+        color: Colors.white.withValues(alpha: dark ? 0.45 : 0.65),
+        width: 1.2,
+      ),
+    ),
+  ),
+);
+
+ElevatedButtonThemeData _glassElevatedButton(bool dark) =>
+    ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: dark
+            ? Colors.white.withValues(alpha: 0.10)
+            : Colors.white.withValues(alpha: 0.55),
+        foregroundColor: dark ? Colors.white : QubaColors.emerald,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: Colors.white.withValues(alpha: dark ? 0.35 : 0.85),
+            width: 1.2,
+          ),
+        ),
+      ),
+    );
+
 ThemeData qubaLightTheme() {
   final base = ThemeData(
     useMaterial3: true,
@@ -145,6 +186,8 @@ ThemeData qubaLightTheme() {
       centerTitle: false,
     ),
     dividerColor: QubaColors.gold.withValues(alpha: 0.25),
+    filledButtonTheme: _glassFilledButton(false),
+    elevatedButtonTheme: _glassElevatedButton(false),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected) ? QubaColors.emerald : null,
@@ -202,6 +245,8 @@ ThemeData qubaDarkTheme() {
       centerTitle: false,
     ),
     dividerColor: QubaColors.gold.withValues(alpha: 0.25),
+    filledButtonTheme: _glassFilledButton(true),
+    elevatedButtonTheme: _glassElevatedButton(true),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected) ? QubaColors.gold : null,
