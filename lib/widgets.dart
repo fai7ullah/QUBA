@@ -63,33 +63,55 @@ class QubaBackground extends StatelessWidget {
         ),
       );
     }
-    // Clean white background with only extremely subtle mint ambient
-    // light: the glass surfaces are the attraction, not the backdrop.
+    // Light background: warm mosque-at-dawn artwork with the subtle
+    // geometric pattern behind the glass.
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFFFDFEFD), Color(0xFFF4FAF6), Color(0xFFFDFEFD)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [p.bg, p.bg]),
       ),
       child: Stack(
         fit: StackFit.expand,
         children: [
           Positioned(
-            top: -110,
-            right: -90,
-            child: _blob(const Color(0x146FCF97), 300),
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 390,
+            child: Opacity(
+              opacity: 0.24,
+              child: Image.asset(
+                'assets/images/mosque_arch.webp',
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+              ),
+            ),
           ),
           Positioned(
-            top: 360,
-            left: -150,
-            child: _blob(const Color(0x12A8E6C1), 320),
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 410,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      p.bg.withValues(alpha: 0.12),
+                      p.bg.withValues(alpha: 0.48),
+                      p.bg,
+                    ],
+                    stops: const [0.0, 0.62, 1.0],
+                  ),
+                ),
+              ),
+            ),
           ),
-          Positioned(
-            bottom: -120,
-            right: -70,
-            child: _blob(const Color(0x145CC48A), 320),
+          Positioned.fill(
+            child: CustomPaint(
+              painter: GeometricPatternPainter(color: p.pattern),
+            ),
           ),
           child,
         ],
@@ -98,20 +120,12 @@ class QubaBackground extends StatelessWidget {
   }
 }
 
-/// Liquid-glass card (Umar's 2026-11-26 brief): translucent white/
-/// mint fill, fine bright border, inner top highlight, a soft green
-/// reflection along the bottom edge, and a floating ambient shadow —
-/// glass floating in water. With [blur] > 0 the surface also gets a
-/// real backdrop blur (frosted glass); that is reserved for the big
-/// one-off surfaces (Home cards, prayer panel, player, nav) so long
-/// lists of cards never stack nested blurs and stay lag-free. The
-/// highlights sit BEHIND the content so text stays crisp.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.radius = 30,
+    this.radius = 24,
     this.onTap,
     this.blur = 0,
   });
@@ -131,27 +145,17 @@ class GlassCard extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: p.dark
-                    ? [
-                        const Color(0xA6144D3A),
-                        const Color(0x8C0A3C2C),
-                        const Color(0x990D4534),
-                      ]
-                    : [
-                        Colors.white.withValues(alpha: 0.46),
-                        Colors.white.withValues(alpha: 0.26),
-                        const Color(0xFFDFF3E7).withValues(alpha: 0.36),
-                      ],
+                colors: [
+                  Colors.white.withValues(alpha: p.dark ? 0.18 : 0.78),
+                  p.cardFill,
+                  Colors.white.withValues(alpha: p.dark ? 0.06 : 0.42),
+                ],
+                stops: const [0.0, 0.5, 1.0],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(radius),
-              border: Border.all(
-                color: p.dark
-                    ? Colors.white.withValues(alpha: 0.42)
-                    : Colors.white.withValues(alpha: 0.9),
-                width: 1.4,
-              ),
+              border: Border.all(color: p.cardBorder, width: 1.6),
             ),
           ),
         ),
@@ -250,8 +254,14 @@ class GlassCard extends StatelessWidget {
               // List cards (no backdrop blur) get a cheaper shadow
               // so long scrolling lists stay smooth; major blurred
               // surfaces keep the deeper liquid-glass shadow.
-              blurRadius: blur > 0 ? 30 : 16,
-              offset: Offset(0, blur > 0 ? 10 : 5),
+              blurRadius: blur > 0 ? 24 : 16,
+              offset: Offset(0, blur > 0 ? 12 : 5),
+            ),
+            const BoxShadow(
+              color: Color(0x1A2E9E7B),
+              blurRadius: 30,
+              spreadRadius: -6,
+              offset: Offset(0, 6),
             ),
           ],
         ),
@@ -386,11 +396,7 @@ class GlassBubble extends StatelessWidget {
 /// specular highlight, ringed in vibrant emerald with a soft glow
 /// when on. Same tap target and semantics as a Material switch.
 class GlassSwitch extends StatelessWidget {
-  const GlassSwitch({
-    super.key,
-    required this.value,
-    required this.onChanged,
-  });
+  const GlassSwitch({super.key, required this.value, required this.onChanged});
   final bool value;
   final ValueChanged<bool>? onChanged;
 
@@ -626,65 +632,43 @@ class GoldDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
-    Widget line(bool fadeStart) => Expanded(
-      child: Container(
-        height: 1,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: fadeStart
-                ? [p.gold.withValues(alpha: 0.0), p.gold.withValues(alpha: 0.8)]
-                : [
-                    p.gold.withValues(alpha: 0.8),
-                    p.gold.withValues(alpha: 0.0),
-                  ],
-          ),
+    return Row(
+      children: [
+        Expanded(
+          child: Container(height: 1, color: p.gold.withValues(alpha: 0.65)),
         ),
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 44),
-      child: Row(
-        children: [
-          line(true),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: SizedBox(
-              width: 28,
-              height: 28,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  CustomPaint(
-                    size: const Size(28, 28),
-                    painter: Star8Painter(
-                      fill: p.gold.withValues(alpha: 0.16),
-                      stroke: p.gold,
-                      strokeWidth: 1.3,
-                    ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                CustomPaint(
+                  size: const Size(24, 24),
+                  painter: Star8Painter(
+                    fill: p.gold.withValues(alpha: 0.18),
+                    stroke: p.gold,
+                    strokeWidth: 1.2,
                   ),
-                  CustomPaint(
-                    size: const Size(18, 18),
-                    painter: Star8Painter(
-                      fill: Colors.transparent,
-                      stroke: p.gold,
-                      strokeWidth: 1.1,
-                    ),
+                ),
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: p.gold,
                   ),
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: p.gold, width: 1.2),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-          line(false),
-        ],
-      ),
+        ),
+        Expanded(
+          child: Container(height: 1, color: p.gold.withValues(alpha: 0.65)),
+        ),
+      ],
     );
   }
 }
@@ -695,22 +679,22 @@ IconData prayerIcon(String name) {
     case 'Fajr':
       return Icons.wb_twilight_rounded;
     case 'Sunrise':
-      return Icons.wb_sunny_rounded;
+      return Icons.wb_sunny_outlined;
     case 'Dhuhr':
-      return Icons.wb_sunny_rounded;
+      return Icons.mosque_rounded;
     case 'Asr':
-      return Icons.wb_cloudy_rounded;
+      return Icons.wb_sunny_rounded;
     case 'Maghrib':
-      return Icons.wb_twilight_rounded;
+      return Icons.brightness_4_rounded;
     case 'Isha':
-      return Icons.nightlight_round;
+      return Icons.nights_stay_rounded;
     default:
       return Icons.mosque_rounded;
   }
 }
 
-/// Glyph kind for each prayer's medallion, matching the reference:
-/// Fajr = sun on the horizon, Dhuhr = mosque, the rest = gold sun-ring.
+/// The green 8-point-star medallion with a gold border that holds a
+/// prayer glyph in the reference design.
 String prayerKind(String name) {
   switch (name) {
     case 'Fajr':
@@ -758,6 +742,30 @@ class PrayerMedallion extends StatelessWidget {
         default:
           color = _sun;
       }
+    }
+    if (prayer == null) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            CustomPaint(
+              size: Size(size, size),
+              painter: Star8Painter(
+                fill: p.emeraldDeep,
+                stroke: p.gold,
+                strokeWidth: 1.5,
+              ),
+            ),
+            Icon(
+              glyph,
+              size: size * 0.44,
+              color: p.dark ? p.champagne : Colors.white,
+            ),
+          ],
+        ),
+      );
     }
     // Prayer rows use the reference's wide oval glass bubble; other
     // uses (header, settings) keep the round medallion.
@@ -907,7 +915,7 @@ class SectionLabel extends StatelessWidget {
       text.toUpperCase(),
       textAlign: align,
       style: TextStyle(
-        fontSize: 11.5,
+        fontSize: 12.5,
         fontWeight: FontWeight.w700,
         letterSpacing: 2.6,
         color: p.dark ? p.activeText : p.emerald,
@@ -933,22 +941,22 @@ class GlassButton extends StatelessWidget {
     final p = QubaPalette.of(context);
     return Expanded(
       child: GlassCard(
-        radius: 26,
-        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
+        radius: 20,
+        padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 8),
         onTap: onTap,
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 26, color: p.dark ? p.activeText : p.emeraldDeep),
-            const SizedBox(width: 9),
+            Icon(icon, size: 22, color: p.emerald),
+            const SizedBox(width: 8),
             Flexible(
               child: Text(
                 label,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                   color: p.ink,
                 ),
               ),
@@ -1066,7 +1074,7 @@ class QubaSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
     return GlassCard(
-      radius: 28,
+      radius: 16,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
       child: TextField(
         controller: controller,
@@ -1078,7 +1086,7 @@ class QubaSearchField extends StatelessWidget {
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: TextStyle(color: p.muted),
-          prefixIcon: Icon(Icons.search_rounded, color: p.emerald),
+          prefixIcon: Icon(Icons.search_rounded, color: p.muted),
           border: InputBorder.none,
         ),
       ),
@@ -1210,7 +1218,7 @@ class PrayerScheduleCard extends StatelessWidget {
               thickness: 1,
               indent: 14,
               endIndent: 14,
-              color: Colors.black.withValues(alpha: 0.08),
+              color: p.gold.withValues(alpha: 0.22),
             ),
           ],
           for (var i = 0; i < entries.length; i++) ...[
@@ -1224,7 +1232,7 @@ class PrayerScheduleCard extends StatelessWidget {
                   thickness: 1,
                   indent: 14,
                   endIndent: 14,
-                  color: Colors.black.withValues(alpha: 0.08),
+                  color: p.gold.withValues(alpha: 0.22),
                 )
               else
                 const SizedBox(height: 1),
@@ -1264,7 +1272,7 @@ class PrayerScheduleCard extends StatelessWidget {
           Container(
             width: 1,
             height: 26,
-            color: Colors.black.withValues(alpha: 0.08),
+            color: p.gold.withValues(alpha: 0.22),
           ),
           SizedBox(
             width: 58,

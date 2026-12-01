@@ -8,31 +8,30 @@ import 'package:flutter/material.dart';
 /// Light: creamy ivory #F8F0E5, emerald #075B43, gold #C9A45C.
 /// Dark: deep emerald-black with the same gold accents.
 class QubaColors {
-  // Brand (shared by both themes) — 2026-11-28 liquid-glass brief
-  static const emerald = Color(0xFF0B5F3B);
-  static const emeraldDeep = Color(0xFF064A32);
-  static const emeraldBright = Color(0xFF3FBF7F);
-  static const gold = Color(0xFF2E9E5B); // accent (was gold; now fresh green)
-  static const champagne = Color(0xFFDDF4E5);
+  // Brand (shared by both themes)
+  static const emerald = Color(0xFF075B43);
+  static const emeraldDeep = Color(0xFF064735);
+  static const emeraldBright = Color(0xFF2E9E7B);
+  static const gold = Color(0xFFC9A45C);
+  static const champagne = Color(0xFFE8D6B5);
 
-  // Light — clean white with mint glass (2026-11-28 brief values)
-  static const creamBg = Color(0xFFFDFEFD);
-  static const creamSecondary = Color(0xFFF4FAF6);
-  static const creamCard = Color(0x8CFFFFFF); // rgba(255,255,255,0.55)
-  static const creamBorder = Color(0xCCFFFFFF); // rgba(255,255,255,0.8)
-  static const inkText = Color(0xFF17211B);
+  // Light (creamy) — exact spec values
+  static const creamBg = Color(0xFFF8F0E5);
+  static const creamSecondary = Color(0xFFFFF9F0);
+  static const creamCard = Color(0xB8FFFFFF); // glossier, more opaque glass
+  static const creamBorder = Color(0xF2FFFFFF); // bright glass rim
+  static const inkText = Color(0xFF252B26);
   static const inkMuted = Color(0xFF77786F);
-  static const mintActive = Color(0xFFDDF4E5);
+  static const mintActive = Color(0xF2C8F2DA); // glossy mint highlight
   static const mintActiveText = emerald;
 
-  // Dark (emerald-black) — the main look since 2026-11-28: dark
-  // background, white text, so the liquid glass reads properly.
+  // Dark (emerald-black)
   static const nightBg = Color(0xFF04241C);
   static const nightSecondary = Color(0xFF062E24);
   static const nightCard = Color(0x8C0A3C2C);
-  static const nightBorder = Color(0x4DFFFFFF);
-  static const nightText = Color(0xFFFFFFFF);
-  static const nightMuted = Color(0xFFB9CFC2);
+  static const nightBorder = Color(0x29FFFFFF);
+  static const nightText = Color(0xFFF4EFE3);
+  static const nightMuted = Color(0xFF9DB8AB);
   static const nightActive = Color(0x2E34D399);
   static const nightActiveText = Color(0xFF6EE7B7);
 }
@@ -54,6 +53,7 @@ class QubaPalette {
     required this.champagne,
     required this.activeFill,
     required this.activeText,
+    required this.pattern,
     required this.shadow,
     required this.onEmerald,
   });
@@ -71,6 +71,7 @@ class QubaPalette {
   final Color champagne;
   final Color activeFill;
   final Color activeText;
+  final Color pattern;
   final Color shadow;
   final Color onEmerald;
 
@@ -88,7 +89,8 @@ class QubaPalette {
     champagne: QubaColors.champagne,
     activeFill: QubaColors.mintActive,
     activeText: QubaColors.mintActiveText,
-    shadow: Color(0x144CAF50), // Colors.green @ 0.08
+    pattern: Color(0x1AC9A45C),
+    shadow: Color(0x2E064735),
     onEmerald: Colors.white,
   );
 
@@ -106,6 +108,7 @@ class QubaPalette {
     champagne: QubaColors.champagne,
     activeFill: QubaColors.nightActive,
     activeText: QubaColors.nightActiveText,
+    pattern: Color(0x14C9A45C),
     shadow: Color(0x59000000),
     onEmerald: Colors.white,
   );
@@ -116,9 +119,6 @@ class QubaPalette {
       : lightPalette;
 }
 
-/// Frosted-glass button styling (Umar's toggle reference): glossy
-/// emerald glass with a bright rim for filled buttons, clear glass
-/// for outlined/text buttons. Tap targets stay Material-sized.
 FilledButtonThemeData _glassFilledButton(bool dark) => FilledButtonThemeData(
   style: FilledButton.styleFrom(
     backgroundColor: dark
@@ -272,6 +272,49 @@ ThemeData qubaDarkTheme() {
       ),
     ),
   );
+}
+
+/// A filled 8-point star (two overlapping squares), used for the gold
+/// divider ornament and the prayer medallions.
+class GeometricPatternPainter extends CustomPainter {
+  GeometricPatternPainter({required this.color, this.step = 52.0});
+  final Color color;
+  final double step;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    for (double x = -step; x < size.width + step; x += step) {
+      for (double y = -step; y < size.height + step; y += step) {
+        final cx = x + step / 2;
+        final cy = y + step / 2;
+        // 8-point star: two overlapping squares rotated 45°
+        for (final rot in [0.0, math.pi / 4]) {
+          final path = Path();
+          const r = 13.0;
+          for (int i = 0; i < 4; i++) {
+            final a = rot + i * math.pi / 2;
+            final px = cx + r * math.cos(a);
+            final py = cy + r * math.sin(a);
+            if (i == 0) {
+              path.moveTo(px, py);
+            } else {
+              path.lineTo(px, py);
+            }
+          }
+          path.close();
+          canvas.drawPath(path, paint);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant GeometricPatternPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.step != step;
 }
 
 /// A filled 8-point star (two overlapping squares), used for the gold
