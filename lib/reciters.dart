@@ -14,12 +14,13 @@ import 'i18n.dart';
 /// Saud Al-Shuraim, Hani Rifai, Ayman Sowaid, Abdullah Basfar,
 /// Abdurrahmaan As-Sudais and Minshawi Mujawwad serve 64kbps only
 /// (128kbps returns 403 — the API's own audio URL for those editions
-/// points at the /64/ path). Whole-surah files (audio-surah/...) exist
-/// for Alafasy and Yasser Al-Dosari. Al-Dosari (added 2026-11-26) is
-/// whole-surah ONLY on this CDN: HEAD checks on 2026-11-26 returned
-/// 200 for audio-surah/128/ar.yasseraldossari/{1,36}.mp3 and 403 for
-/// every per-ayah URL, so verse taps with him start the whole surah
-/// and per-verse repeat/highlight cannot follow individual ayahs.
+/// points at the /64/ path). Whole-surah files (audio-surah/...) are
+/// used for Alafasy. Yasser Al-Dosari (added 2026-11-26) has no
+/// per-ayah files on the Islamic Network CDN (403), so build-28
+/// wires his per-ayah playback through EveryAyah's SSSAAA files:
+/// https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/SSSAAA.mp3
+/// (verified 200 for 001001, 002255 and 114006). Verse taps,
+/// highlight, repeat and downloads therefore work per ayah.
 ///
 /// Notes on the substituted/unavailable picks: Saad Al-Ghamdi is NOT
 /// on this CDN at all (nor are Aziz Alili, Abdullah Awad al-Juhani or
@@ -43,6 +44,7 @@ class Reciter {
     required this.bitrate,
     required this.hasWholeSurahFiles,
     this.supportsAyahFiles = true,
+    this.everyAyahFolder,
   });
 
   /// AlQuran Cloud audio edition id, e.g. 'ar.alafasy'.
@@ -58,13 +60,17 @@ class Reciter {
   /// The bitrate the CDN serves for this edition (128 or 64).
   final int bitrate;
 
-  /// True when the CDN serves one whole-surah file per surah
-  /// (Alafasy and Yasser Al-Dosari).
+  /// True when playback/downloads should use one whole-surah file
+  /// per surah (Alafasy). Yasser Al-Dosari deliberately uses
+  /// per-ayah EveryAyah files instead.
   final bool hasWholeSurahFiles;
 
-  /// False only for Yasser Al-Dosari: his edition has no per-ayah
-  /// files, so playback is whole-surah only.
+  /// True when per-ayah playback is available for this reciter.
   final bool supportsAyahFiles;
+
+  /// EveryAyah folder for reciters served by SSSAAA per-ayah files
+  /// instead of the Islamic Network global-ayah CDN pattern.
+  final String? everyAyahFolder;
 
   String get name => tr(nameKey);
 
@@ -73,6 +79,23 @@ class Reciter {
 
   String ayahUrl(int globalAyahIndex) =>
       'https://cdn.islamic.network/quran/audio/$bitrate/$id/$globalAyahIndex.mp3';
+
+  /// Per-ayah URL for one verse. EveryAyah reciters (Yasser
+  /// Al-Dosari) use SSSAAA file names; all others use the Islamic
+  /// Network global-ayah pattern.
+  String ayahUrlFor({
+    required int surah,
+    required int ayah,
+    required int globalAyahIndex,
+  }) {
+    final folder = everyAyahFolder;
+    if (folder != null) {
+      final sss = surah.toString().padLeft(3, '0');
+      final aaa = ayah.toString().padLeft(3, '0');
+      return 'https://everyayah.com/data/$folder/$sss$aaa.mp3';
+    }
+    return ayahUrl(globalAyahIndex);
+  }
 
   String surahUrl(int surah) =>
       'https://cdn.islamic.network/quran/audio-surah/$bitrate/$id/$surah.mp3';
@@ -202,14 +225,15 @@ const List<Reciter> reciters = [
     bitrate: 64,
     hasWholeSurahFiles: false,
   ),
-  // --- 2026-11-26: Yasser Al-Dosari (whole-surah files only) ---
+  // --- 2026-11-26: Yasser Al-Dosari (EveryAyah per-ayah files) ---
   Reciter(
     id: 'ar.yasseraldossari',
     nameKey: 'reciter_name_dosari',
     shortNameKey: 'reciter_short_dosari',
     bitrate: 128,
-    hasWholeSurahFiles: true,
-    supportsAyahFiles: false,
+    hasWholeSurahFiles: false,
+    supportsAyahFiles: true,
+    everyAyahFolder: 'Yasser_Ad-Dussary_128kbps',
   ),
 ];
 

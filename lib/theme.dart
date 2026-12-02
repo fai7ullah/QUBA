@@ -2,38 +2,40 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// QUBA design tokens — Umar's exact spec ("Premium Islamic App UI
-/// Redesign — Cream Liquid Glass + Modern Islamic Aesthetic").
+/// QUBA design tokens — build-28 v4 glass theme.
 ///
-/// Light: creamy ivory #F8F0E5, emerald #075B43, gold #C9A45C.
-/// Dark: deep emerald-black with the same gold accents.
+/// Light follows Umar's screenshot palette: near-white #FDFEFD,
+/// emerald #0B5F3B, deep emerald #064A32, mint #DDF4E5, ink
+/// #17211B, secondary #77786F. Dark is professional black: true
+/// black/near-black surfaces, white text, calm grey secondary text,
+/// emerald only as the accent/active colour.
 class QubaColors {
   // Brand (shared by both themes)
-  static const emerald = Color(0xFF075B43);
-  static const emeraldDeep = Color(0xFF064735);
+  static const emerald = Color(0xFF0B5F3B);
+  static const emeraldDeep = Color(0xFF064A32);
   static const emeraldBright = Color(0xFF2E9E7B);
   static const gold = Color(0xFFC9A45C);
   static const champagne = Color(0xFFE8D6B5);
 
-  // Light (creamy) — exact spec values
-  static const creamBg = Color(0xFFF8F0E5);
-  static const creamSecondary = Color(0xFFFFF9F0);
-  static const creamCard = Color(0xB8FFFFFF); // glossier, more opaque glass
+  // Light — screenshot palette with clear v4 glass tint.
+  static const creamBg = Color(0xFFFDFEFD);
+  static const creamSecondary = Color(0xFFF6FFF9);
+  static const creamCard = Color(0x14F2FBF5); // clear glass, low tint
   static const creamBorder = Color(0xF2FFFFFF); // bright glass rim
-  static const inkText = Color(0xFF252B26);
+  static const inkText = Color(0xFF17211B);
   static const inkMuted = Color(0xFF77786F);
-  static const mintActive = Color(0xF2C8F2DA); // glossy mint highlight
+  static const mintActive = Color(0xFFDDF4E5);
   static const mintActiveText = emerald;
 
-  // Dark (emerald-black)
-  static const nightBg = Color(0xFF04241C);
-  static const nightSecondary = Color(0xFF062E24);
-  static const nightCard = Color(0x8C0A3C2C);
-  static const nightBorder = Color(0x29FFFFFF);
-  static const nightText = Color(0xFFF4EFE3);
-  static const nightMuted = Color(0xFF9DB8AB);
-  static const nightActive = Color(0x2E34D399);
-  static const nightActiveText = Color(0xFF6EE7B7);
+  // Dark — professional black, not green-washed.
+  static const nightBg = Color(0xFF050505);
+  static const nightSecondary = Color(0xFF0B0F0D);
+  static const nightCard = Color(0x14161D19); // clear glass, low tint
+  static const nightBorder = Color(0x40FFFFFF);
+  static const nightText = Color(0xFFFFFFFF);
+  static const nightMuted = Color(0xFFB8C2BB);
+  static const nightActive = Color(0xFF0E3D28);
+  static const nightActiveText = Color(0xFF8FE8B4);
 }
 
 /// Resolved palette for the current brightness. Every screen reads its
@@ -89,8 +91,8 @@ class QubaPalette {
     champagne: QubaColors.champagne,
     activeFill: QubaColors.mintActive,
     activeText: QubaColors.mintActiveText,
-    pattern: Color(0x1AC9A45C),
-    shadow: Color(0x2E064735),
+    pattern: Color(0x400B5F3B),
+    shadow: Color(0x2E064A32),
     onEmerald: Colors.white,
   );
 
@@ -108,8 +110,8 @@ class QubaPalette {
     champagne: QubaColors.champagne,
     activeFill: QubaColors.nightActive,
     activeText: QubaColors.nightActiveText,
-    pattern: Color(0x14C9A45C),
-    shadow: Color(0x59000000),
+    pattern: Color(0x33FFFFFF),
+    shadow: Color(0x99000000),
     onEmerald: Colors.white,
   );
 
@@ -156,6 +158,48 @@ ElevatedButtonThemeData _glassElevatedButton(bool dark) =>
       ),
     );
 
+SegmentedButtonThemeData _glassSegmentedButton(bool dark) =>
+    SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? (dark ? QubaColors.nightActive : QubaColors.mintActive)
+              : Colors.white.withValues(alpha: dark ? 0.05 : 0.14),
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected)
+              ? (dark ? QubaColors.nightActiveText : QubaColors.emerald)
+              : (dark ? QubaColors.nightText : QubaColors.inkText),
+        ),
+        side: WidgetStateProperty.all(
+          BorderSide(
+            color: Colors.white.withValues(alpha: dark ? 0.35 : 0.85),
+            width: 1.1,
+          ),
+        ),
+        shape: WidgetStateProperty.all(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        ),
+      ),
+    );
+
+ChipThemeData _glassChip(bool dark) => ChipThemeData(
+  backgroundColor: Colors.white.withValues(alpha: dark ? 0.05 : 0.14),
+  selectedColor: dark ? QubaColors.nightActive : QubaColors.mintActive,
+  side: BorderSide(
+    color: Colors.white.withValues(alpha: dark ? 0.35 : 0.85),
+    width: 1.1,
+  ),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+  labelStyle: TextStyle(
+    color: dark ? QubaColors.nightText : QubaColors.inkText,
+  ),
+  secondaryLabelStyle: TextStyle(
+    color: dark ? QubaColors.nightActiveText : QubaColors.emerald,
+    fontWeight: FontWeight.w700,
+  ),
+);
+
 ThemeData qubaLightTheme() {
   final base = ThemeData(
     useMaterial3: true,
@@ -185,9 +229,11 @@ ThemeData qubaLightTheme() {
       elevation: 0,
       centerTitle: false,
     ),
-    dividerColor: QubaColors.gold.withValues(alpha: 0.25),
+    dividerColor: QubaColors.emerald.withValues(alpha: 0.18),
     filledButtonTheme: _glassFilledButton(false),
     elevatedButtonTheme: _glassElevatedButton(false),
+    segmentedButtonTheme: _glassSegmentedButton(false),
+    chipTheme: _glassChip(false),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected) ? QubaColors.emerald : null,
@@ -244,16 +290,19 @@ ThemeData qubaDarkTheme() {
       elevation: 0,
       centerTitle: false,
     ),
-    dividerColor: QubaColors.gold.withValues(alpha: 0.25),
+    dividerColor: Colors.white.withValues(alpha: 0.14),
     filledButtonTheme: _glassFilledButton(true),
     elevatedButtonTheme: _glassElevatedButton(true),
+    segmentedButtonTheme: _glassSegmentedButton(true),
+    chipTheme: _glassChip(true),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? QubaColors.gold : null,
+        (s) =>
+            s.contains(WidgetState.selected) ? QubaColors.emeraldBright : null,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? QubaColors.gold.withValues(alpha: 0.35)
+            ? QubaColors.emeraldBright.withValues(alpha: 0.35)
             : null,
       ),
     ),

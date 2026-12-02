@@ -102,22 +102,13 @@ class _AzkarScreenState extends State<AzkarScreen> {
                           subtitle: tr('azkar_subtitle'),
                         ),
                         const SizedBox(height: 16),
-                        SegmentedButton<String>(
-                          showSelectedIcon: false,
+                        GlassSegmentedControl<String>(
                           segments: [
                             for (final s in AzkarData.sets)
-                              ButtonSegment(
-                                value: s.id,
-                                label: Text(
-                                  tr(s.titleKey),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
+                              GlassSegment(value: s.id, label: tr(s.titleKey)),
                           ],
-                          selected: {_set},
-                          onSelectionChanged: (v) =>
-                              setState(() => _set = v.first),
+                          selected: _set,
+                          onChanged: (v) => setState(() => _set = v),
                         ),
                         const SizedBox(height: 14),
                         _summaryCard(p, items, done, setDone),

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -10,107 +11,49 @@ import 'theme.dart';
 /// Shared QUBA widgets — the liquid-glass design system.
 /// Every screen is built from these so light/dark stay consistent.
 
-/// Full-screen background: a soft mint "water" wash with pale-green
-/// glows in light mode; a deep emerald wash with faint glows in dark
-/// mode. (Phase 2, round 4 item 5 removed the code-drawn scene
-/// decorations — skyline, crescent, birds, waves — at the owner's
-/// request; only these colour glows remain, and the glass cards'
-/// gradients pick them up.)
+/// Full-screen v4 background: a visible QUBA sunburst behind the
+/// glass. Light mode uses mint/white rays with emerald/gold accent
+/// rays; dark mode uses black/deep rays with emerald/white accents.
+/// The eight-point star pattern gives the clear glass structure to
+/// sit over in Flutter's BackdropFilter approximation.
 class QubaBackground extends StatelessWidget {
   const QubaBackground({super.key, required this.child});
   final Widget child;
 
-  Widget _blob(Color color, double size) => RepaintBoundary(
-    child: IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
-        ),
-      ),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
-    if (p.dark) {
-      return Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF063327), Color(0xFF04241C), Color(0xFF052B21)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned(
-              top: -110,
-              right: -90,
-              child: _blob(const Color(0x2434D399), 320),
-            ),
-            Positioned(
-              bottom: -130,
-              left: -110,
-              child: _blob(const Color(0x1C2E9E7B), 340),
-            ),
-            child,
-          ],
-        ),
-      );
-    }
-    // Light background: warm mosque-at-dawn artwork with the subtle
-    // geometric pattern behind the glass.
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [p.bg, p.bg]),
+        gradient: LinearGradient(
+          colors: p.dark
+              ? const [Color(0xFF050505), Color(0xFF0A140E)]
+              : const [Color(0xFFFDFEFD), Color(0xFFEAF7EF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
       ),
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 390,
-            child: Opacity(
-              opacity: 0.24,
-              child: Image.asset(
-                'assets/images/mosque_arch.webp',
-                fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
-              ),
-            ),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 410,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      p.bg.withValues(alpha: 0.12),
-                      p.bg.withValues(alpha: 0.48),
-                      p.bg,
-                    ],
-                    stops: const [0.0, 0.62, 1.0],
-                  ),
-                ),
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _V4SunburstPainter(dark: p.dark)),
               ),
             ),
           ),
           Positioned.fill(
-            child: CustomPaint(
-              painter: GeometricPatternPainter(color: p.pattern),
+            child: RepaintBoundary(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _V4StarPatternPainter(
+                    color: p.dark
+                        ? Colors.white.withValues(alpha: 0.35)
+                        : QubaColors.emerald.withValues(alpha: 0.40),
+                  ),
+                ),
+              ),
             ),
           ),
           child,
@@ -118,6 +61,171 @@ class QubaBackground extends StatelessWidget {
       ),
     );
   }
+}
+
+class _V4SunburstPainter extends CustomPainter {
+  const _V4SunburstPainter({required this.dark});
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width * 0.5, -size.height * 0.107);
+    final radius = math.max(size.width, size.height) * 3.0;
+    const rays = 36;
+    final step = 2 * math.pi / rays;
+    final paint = Paint()..style = PaintingStyle.fill;
+
+    Path wedge(double a0, double a1) => Path()
+      ..moveTo(center.dx, center.dy)
+      ..lineTo(
+        center.dx + radius * math.cos(a0),
+        center.dy + radius * math.sin(a0),
+      )
+      ..lineTo(
+        center.dx + radius * math.cos(a1),
+        center.dy + radius * math.sin(a1),
+      )
+      ..close();
+
+    for (var i = 0; i < rays; i++) {
+      paint.color = dark
+          ? (i.isEven ? const Color(0xFF050505) : const Color(0xFF0C2A1B))
+          : (i.isEven ? const Color(0xFFC4EDD6) : const Color(0xFFF6FFF9));
+      canvas.drawPath(wedge(i * step, (i + 1) * step), paint);
+    }
+
+    for (var i = 0; i < rays; i++) {
+      if (i % 3 != 0 && i % 5 != 0) continue;
+      final mid = i * step + step * 0.5;
+      final half = step * (i % 3 == 0 ? 0.07 : 0.03);
+      paint.color = i % 3 == 0
+          ? (dark ? const Color(0xCC12B76A) : const Color(0xB30B5F3B))
+          : (dark ? const Color(0x80FFFFFF) : const Color(0xCCD9B44A));
+      canvas.drawPath(wedge(mid - half, mid + half), paint);
+    }
+
+    final glow = Paint()
+      ..shader =
+          RadialGradient(
+            colors: [
+              (dark ? const Color(0x660B5F3B) : const Color(0x4D12B76A)),
+              Colors.transparent,
+            ],
+          ).createShader(
+            Rect.fromCircle(
+              center: Offset(size.width * 0.85, size.height * 0.39),
+              radius: size.width * 0.67,
+            ),
+          );
+    canvas.drawCircle(
+      Offset(size.width * 0.85, size.height * 0.39),
+      size.width * 0.67,
+      glow,
+    );
+    final glow2 = Paint()
+      ..shader =
+          RadialGradient(
+            colors: [
+              (dark ? const Color(0x660B5F3B) : const Color(0x4D12B76A)),
+              Colors.transparent,
+            ],
+          ).createShader(
+            Rect.fromCircle(
+              center: Offset(size.width * 0.10, size.height * 0.76),
+              radius: size.width * 0.67,
+            ),
+          );
+    canvas.drawCircle(
+      Offset(size.width * 0.10, size.height * 0.76),
+      size.width * 0.67,
+      glow2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _V4SunburstPainter oldDelegate) =>
+      oldDelegate.dark != dark;
+}
+
+class _V4StarPatternPainter extends CustomPainter {
+  const _V4StarPatternPainter({required this.color});
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+    const step = 58.0;
+    for (double y = 36; y < size.height + step; y += step) {
+      for (double x = 28; x < size.width + step; x += step) {
+        final path = Path();
+        for (var i = 0; i < 16; i++) {
+          final a = math.pi * i / 8;
+          final r = i.isEven ? 7.0 : 3.15;
+          final px = x + math.cos(a) * r;
+          final py = y + math.sin(a) * r;
+          if (i == 0) {
+            path.moveTo(px, py);
+          } else {
+            path.lineTo(px, py);
+          }
+        }
+        path.close();
+        canvas.drawPath(path, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _V4StarPatternPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+class _GlassRimPainter extends CustomPainter {
+  const _GlassRimPainter({required this.radius, required this.dark});
+  final double radius;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final hairline = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..color = dark ? const Color(0x59000000) : const Color(0x330B5F3B);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(radius)),
+      hairline,
+    );
+    final rimRect = rect.deflate(1.4);
+    final rim = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color(0xF2FFFFFF),
+          Color(0x40FFFFFF),
+          Color(0x40FFFFFF),
+          Color(0xA6FFFFFF),
+        ],
+        stops: [0, 0.35, 0.65, 1],
+      ).createShader(rimRect);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        rimRect,
+        Radius.circular(math.max(0, radius - 1.4)),
+      ),
+      rim,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GlassRimPainter oldDelegate) =>
+      oldDelegate.radius != radius || oldDelegate.dark != dark;
 }
 
 class GlassCard extends StatelessWidget {
@@ -138,40 +246,34 @@ class GlassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
+    // v4 glass is clear, not frosted: major surfaces keep only a
+    // whisper of backdrop smoothing so the sunburst stays sharp.
+    final effectiveBlur = blur > 0 ? math.min(blur, 3.0) : 0.0;
     final glass = Stack(
       children: [
-        // Translucent layered fill + fine glass border.
+        // Clear v4 fill: only a few percent tint over the backdrop.
         Positioned.fill(
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  Colors.white.withValues(alpha: p.dark ? 0.18 : 0.78),
+                  Colors.white.withValues(alpha: p.dark ? 0.08 : 0.18),
                   p.cardFill,
-                  Colors.white.withValues(alpha: p.dark ? 0.06 : 0.42),
+                  Colors.white.withValues(alpha: p.dark ? 0.04 : 0.10),
                 ],
                 stops: const [0.0, 0.5, 1.0],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(radius),
-              border: Border.all(color: p.cardBorder, width: 1.6),
             ),
           ),
         ),
-        // Inner rim highlight: the bright inner glass edge visible in
-        // the reference, inset just inside the outer border.
+        // Bright gradient rim, strongest top-left and bottom-right.
         Positioned.fill(
           child: IgnorePointer(
-            child: Container(
-              margin: const EdgeInsets.all(1.4),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(radius - 1.4),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: p.dark ? 0.18 : 0.38),
-                  width: 1,
-                ),
-              ),
+            child: CustomPaint(
+              painter: _GlassRimPainter(radius: radius, dark: p.dark),
             ),
           ),
         ),
@@ -188,7 +290,7 @@ class GlassCard extends StatelessWidget {
                   center: Alignment.topLeft,
                   radius: 1.1,
                   colors: [
-                    Colors.white.withValues(alpha: p.dark ? 0.16 : 0.34),
+                    Colors.white.withValues(alpha: p.dark ? 0.09 : 0.15),
                     Colors.white.withValues(alpha: 0),
                   ],
                 ),
@@ -207,7 +309,7 @@ class GlassCard extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    Colors.white.withValues(alpha: p.dark ? 0.24 : 0.55),
+                    Colors.white.withValues(alpha: p.dark ? 0.09 : 0.15),
                     Colors.white.withValues(alpha: 0),
                   ],
                   begin: Alignment.topCenter,
@@ -230,11 +332,34 @@ class GlassCard extends StatelessWidget {
                   colors: [
                     const Color(0xFF2E9E7B).withValues(alpha: 0),
                     const Color(0xFF2E9E7B)
-                        .withValues(alpha: p.dark ? 0.10 : 0.08),
+                        .withValues(alpha: p.dark ? 0.05 : 0.04),
                   ],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                 ),
+              ),
+            ),
+          ),
+        ),
+        // Very light readability scrim behind the content only.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: p.dark
+                      ? [
+                          Colors.black.withValues(alpha: 0.12),
+                          Colors.black.withValues(alpha: 0.04),
+                        ]
+                      : [
+                          Colors.white.withValues(alpha: 0.12),
+                          Colors.white.withValues(alpha: 0.04),
+                        ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+                borderRadius: BorderRadius.circular(radius),
               ),
             ),
           ),
@@ -254,8 +379,8 @@ class GlassCard extends StatelessWidget {
               // List cards (no backdrop blur) get a cheaper shadow
               // so long scrolling lists stay smooth; major blurred
               // surfaces keep the deeper liquid-glass shadow.
-              blurRadius: blur > 0 ? 24 : 16,
-              offset: Offset(0, blur > 0 ? 12 : 5),
+              blurRadius: effectiveBlur > 0 ? 24 : 16,
+              offset: Offset(0, effectiveBlur > 0 ? 12 : 5),
             ),
             const BoxShadow(
               color: Color(0x1A2E9E7B),
@@ -267,9 +392,12 @@ class GlassCard extends StatelessWidget {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(radius),
-          child: blur > 0
+          child: effectiveBlur > 0
               ? BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                  filter: ImageFilter.blur(
+                    sigmaX: effectiveBlur,
+                    sigmaY: effectiveBlur,
+                  ),
                   child: glass,
                 )
               : glass,
@@ -356,20 +484,20 @@ class GlassBubble extends StatelessWidget {
         gradient: LinearGradient(
           colors: p.dark
               ? [
-                  Colors.white.withValues(alpha: 0.16),
-                  Colors.white.withValues(alpha: 0.05),
+                  Colors.white.withValues(alpha: 0.10),
+                  Colors.white.withValues(alpha: 0.04),
                 ]
               : [
-                  Colors.white.withValues(alpha: 0.62),
-                  Colors.white.withValues(alpha: 0.30),
+                  Colors.white.withValues(alpha: 0.22),
+                  Colors.white.withValues(alpha: 0.08),
                 ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         border: Border.all(
           color: p.dark
-              ? Colors.white.withValues(alpha: 0.28)
-              : Colors.white.withValues(alpha: 0.9),
+              ? Colors.white.withValues(alpha: 0.45)
+              : Colors.white.withValues(alpha: 0.95),
           width: 1.2,
         ),
         boxShadow: [
@@ -547,6 +675,210 @@ class GlassSwitch extends StatelessWidget {
 /// printed-Juz-book feel: warm brown gradient with fine paper
 /// speckles. Dark theme gets a deep brown page; light theme a cream
 /// page. Text stays fully readable in both.
+/// One segment in a [GlassSegmentedControl].
+class GlassSegment<T> {
+  const GlassSegment({required this.value, required this.label, this.icon});
+  final T value;
+  final String label;
+  final IconData? icon;
+}
+
+/// v4 moving-lens segmented control for every tab-like selector.
+/// Flutter cannot bend the backdrop like native AGSL, so this uses
+/// the honest approximation: clear glass track, bright gradient rim,
+/// a gliding lens bubble and magnified selected content.
+class GlassSegmentedControl<T> extends StatelessWidget {
+  const GlassSegmentedControl({
+    super.key,
+    required this.segments,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<GlassSegment<T>> segments;
+  final T selected;
+  final ValueChanged<T>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = QubaPalette.of(context);
+    final enabled = onChanged != null;
+    final selectedIndex = segments.indexWhere((s) => s.value == selected);
+    final safeIndex = selectedIndex < 0 ? 0 : selectedIndex;
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: SizedBox(
+        height: 46,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final itemW = constraints.maxWidth / segments.length;
+            final isRtl = Directionality.of(context) == TextDirection.rtl;
+            final visualIndex = isRtl
+                ? segments.length - 1 - safeIndex
+                : safeIndex;
+            final lensW = itemW * 0.94;
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(23),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: p.dark
+                                ? [
+                                    Colors.white.withValues(alpha: 0.06),
+                                    Colors.white.withValues(alpha: 0.03),
+                                  ]
+                                : [
+                                    Colors.white.withValues(alpha: 0.18),
+                                    const Color(0xFFEAF7EF)
+                                        .withValues(alpha: 0.12),
+                                  ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(23),
+                        ),
+                        child: CustomPaint(
+                          painter: _GlassRimPainter(radius: 23, dark: p.dark),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Row(
+                  children: [
+                    for (var i = 0; i < segments.length; i++)
+                      Expanded(
+                        child: Semantics(
+                          button: true,
+                          selected: i == safeIndex,
+                          enabled: enabled,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(23),
+                              onTap: enabled
+                                  ? () => onChanged!(segments[i].value)
+                                  : null,
+                              child: SizedBox(
+                                height: 46,
+                                child: i == safeIndex
+                                    ? const SizedBox.expand()
+                                    : Center(
+                                        child: _segmentContent(
+                                          segments[i],
+                                          active: false,
+                                          p: p,
+                                        ),
+                                      ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 320),
+                  curve: Curves.easeOutCubic,
+                  left: visualIndex * itemW + (itemW - lensW) / 2,
+                  top: -3,
+                  width: lensW,
+                  height: 52,
+                  child: IgnorePointer(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(26),
+                        gradient: RadialGradient(
+                          center: const Alignment(-0.3, -0.45),
+                          radius: 1.05,
+                          colors: [
+                            Colors.white.withValues(
+                              alpha: p.dark ? 0.28 : 0.45,
+                            ),
+                            Colors.white.withValues(
+                              alpha: p.dark ? 0.08 : 0.14,
+                            ),
+                            p.emerald.withValues(alpha: p.dark ? 0.14 : 0.06),
+                          ],
+                          stops: const [0, 0.6, 1],
+                        ),
+                        border: Border.all(
+                          color: Colors.white.withValues(
+                            alpha: p.dark ? 0.65 : 0.95,
+                          ),
+                          width: 1.4,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: p.emerald.withValues(
+                              alpha: p.dark ? 0.30 : 0.18,
+                            ),
+                            blurRadius: 16,
+                            spreadRadius: 1,
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: Transform.scale(
+                          scale: 1.08,
+                          child: _segmentContent(
+                            segments[safeIndex],
+                            active: true,
+                            p: p,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _segmentContent(
+    GlassSegment<T> segment, {
+    required bool active,
+    required QubaPalette p,
+  }) {
+    final color = active ? (p.dark ? p.activeText : p.emerald) : p.muted;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (segment.icon != null) ...[
+              Icon(segment.icon, size: 18, color: color),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              segment.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class PaperBackground extends StatelessWidget {
   const PaperBackground({super.key, required this.child});
   final Widget child;

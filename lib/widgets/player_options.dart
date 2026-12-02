@@ -321,14 +321,63 @@ class _PlayerOptionsSheetState extends State<_PlayerOptionsSheet> {
     bool selected,
     VoidCallback onTap,
   ) {
-    return ChoiceChip(
-      label: Text(label),
+    return Semantics(
+      button: true,
       selected: selected,
-      onSelected: (_) => onTap(),
-      selectedColor: p.emerald.withValues(alpha: 0.2),
-      labelStyle: TextStyle(
-        color: selected ? p.emerald : p.ink,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: AnimatedScale(
+            scale: selected ? 1.06 : 1,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                gradient: LinearGradient(
+                  colors: selected
+                      ? [
+                          Colors.white.withValues(alpha: p.dark ? 0.28 : 0.45),
+                          p.emerald.withValues(alpha: p.dark ? 0.18 : 0.10),
+                        ]
+                      : [
+                          Colors.white.withValues(alpha: p.dark ? 0.06 : 0.18),
+                          Colors.white.withValues(alpha: p.dark ? 0.03 : 0.08),
+                        ],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: p.dark ? 0.45 : 0.95),
+                  width: 1.2,
+                ),
+                boxShadow: selected
+                    ? [
+                        BoxShadow(
+                          color: p.emerald.withValues(
+                            alpha: p.dark ? 0.30 : 0.18,
+                          ),
+                          blurRadius: 14,
+                          spreadRadius: 1,
+                        ),
+                      ]
+                    : const [],
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: selected ? (p.dark ? p.activeText : p.emerald) : p.ink,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

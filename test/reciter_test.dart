@@ -29,7 +29,7 @@ void main() {
         'ar.ahmedajamy',
         'ar.aymanswoaid',
         'ar.abdullahbasfar',
-        // 2026-11-26: Yasser Al-Dosari (whole-surah files only).
+        // 2026-11-26: Yasser Al-Dosari (EveryAyah per-ayah files).
         'ar.yasseraldossari',
       ]);
     });
@@ -91,11 +91,11 @@ void main() {
       );
     });
 
-    test('only Alafasy and Al-Dosari have whole-surah files', () {
+    test('only Alafasy uses whole-surah files', () {
       expect(reciterById('ar.alafasy').hasWholeSurahFiles, isTrue);
-      expect(reciterById('ar.yasseraldossari').hasWholeSurahFiles, isTrue);
+      expect(reciterById('ar.yasseraldossari').hasWholeSurahFiles, isFalse);
       for (final r in reciters) {
-        if (r.id != 'ar.alafasy' && r.id != 'ar.yasseraldossari') {
+        if (r.id != 'ar.alafasy') {
           expect(r.hasWholeSurahFiles, isFalse, reason: r.id);
         }
       }
@@ -105,13 +105,25 @@ void main() {
       );
     });
 
-    test('Yasser Al-Dosari: whole-surah only, 128 kbps surah URL', () {
+    test('Yasser Al-Dosari: EveryAyah SSSAAA per-ayah URLs', () {
       final r = reciterById('ar.yasseraldossari');
-      expect(r.supportsAyahFiles, isFalse);
+      expect(r.supportsAyahFiles, isTrue);
+      expect(r.everyAyahFolder, 'Yasser_Ad-Dussary_128kbps');
       expect(
-        r.surahUrl(36),
-        'https://cdn.islamic.network/quran/audio-surah/128/'
-        'ar.yasseraldossari/36.mp3',
+        r.ayahUrlFor(surah: 1, ayah: 1, globalAyahIndex: 1),
+        'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/001001.mp3',
+      );
+      expect(
+        r.ayahUrlFor(surah: 2, ayah: 255, globalAyahIndex: 262),
+        'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/002255.mp3',
+      );
+      expect(
+        r.ayahUrlFor(surah: 114, ayah: 6, globalAyahIndex: 6236),
+        'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/114006.mp3',
+      );
+      expect(
+        QubaStrings.get('en', 'about_text'),
+        contains('https://everyayah.com/'),
       );
       expect(QubaStrings.get('en', r.nameKey), 'Yasser Al-Dosari');
       expect(QubaStrings.get('en', r.shortNameKey), 'Al-Dosari');

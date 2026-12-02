@@ -291,19 +291,19 @@ class _GlassNavBar extends StatelessWidget {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(34),
                       child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                        filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
                         child: Container(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: p.dark
                                   ? [
-                                      const Color(0xD90E4A38),
-                                      const Color(0xC9083528),
+                                      Colors.white.withValues(alpha: 0.06),
+                                      Colors.white.withValues(alpha: 0.03),
                                     ]
                                   : [
-                                      Colors.white.withValues(alpha: 0.52),
-                                      const Color(0xFFE6F6EC)
-                                          .withValues(alpha: 0.40),
+                                      Colors.white.withValues(alpha: 0.18),
+                                      const Color(0xFFEAF7EF)
+                                          .withValues(alpha: 0.12),
                                     ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
@@ -311,8 +311,8 @@ class _GlassNavBar extends StatelessWidget {
                             borderRadius: BorderRadius.circular(34),
                             border: Border.all(
                               color: p.dark
-                                  ? Colors.white.withValues(alpha: 0.42)
-                                  : Colors.white.withValues(alpha: 0.85),
+                                  ? Colors.white.withValues(alpha: 0.45)
+                                  : Colors.white.withValues(alpha: 0.95),
                               width: 1.2,
                             ),
                             boxShadow: [
@@ -340,7 +340,7 @@ class _GlassNavBar extends StatelessWidget {
                                       gradient: LinearGradient(
                                         colors: [
                                           Colors.white.withValues(
-                                            alpha: p.dark ? 0.18 : 0.5,
+                                            alpha: p.dark ? 0.09 : 0.15,
                                           ),
                                           Colors.white.withValues(alpha: 0),
                                         ],
@@ -416,9 +416,9 @@ class _NavLens extends StatelessWidget {
           center: const Alignment(-0.3, -0.45),
           radius: 1.05,
           colors: [
-            Colors.white.withValues(alpha: p.dark ? 0.30 : 0.55),
-            Colors.white.withValues(alpha: p.dark ? 0.10 : 0.22),
-            p.emerald.withValues(alpha: p.dark ? 0.16 : 0.10),
+            Colors.white.withValues(alpha: p.dark ? 0.28 : 0.45),
+            Colors.white.withValues(alpha: p.dark ? 0.08 : 0.14),
+            p.emerald.withValues(alpha: p.dark ? 0.14 : 0.06),
           ],
           stops: const [0.0, 0.6, 1.0],
         ),
@@ -523,7 +523,7 @@ class _NavItem extends StatelessWidget {
                   Icon(
                     icon,
                     size: 24,
-                    color: p.dark ? p.muted : const Color(0xFF1F2A23),
+                    color: p.dark ? p.muted : const Color(0xFF17211B),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -534,7 +534,7 @@ class _NavItem extends StatelessWidget {
                       fontSize: 13,
                       height: 1.1,
                       fontWeight: FontWeight.w500,
-                      color: p.dark ? p.muted : const Color(0xFF4A4D45),
+                      color: p.dark ? p.muted : const Color(0xFF77786F),
                     ),
                   ),
                 ],

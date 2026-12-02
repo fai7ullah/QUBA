@@ -99,24 +99,24 @@ class SettingsScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    SegmentedButton<ThemeMode>(
+                    GlassSegmentedControl<ThemeMode>(
                       segments: [
-                        ButtonSegment(
+                        GlassSegment(
                           value: ThemeMode.system,
-                          label: Text(tr('theme_auto')),
+                          label: tr('theme_auto'),
                         ),
-                        ButtonSegment(
+                        GlassSegment(
                           value: ThemeMode.light,
-                          label: Text(tr('theme_light')),
+                          label: tr('theme_light'),
                         ),
-                        ButtonSegment(
+                        GlassSegment(
                           value: ThemeMode.dark,
-                          label: Text(tr('theme_dark')),
+                          label: tr('theme_dark'),
                         ),
                       ],
-                      selected: {appState.themeMode},
-                      onSelectionChanged: (s) =>
-                          appState.update(() => appState.themeMode = s.first),
+                      selected: appState.themeMode,
+                      onChanged: (v) =>
+                          appState.update(() => appState.themeMode = v),
                     ),
                   ],
                 ),
@@ -145,23 +145,15 @@ class SettingsScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    SegmentedButton<String>(
+                    GlassSegmentedControl<String>(
                       segments: [
-                        ButtonSegment(
-                          value: 'madani',
-                          label: Text(tr('madani')),
-                        ),
-                        ButtonSegment(
-                          value: 'indopak',
-                          label: Text(tr('indopak')),
-                        ),
+                        GlassSegment(value: 'madani', label: tr('madani')),
+                        GlassSegment(value: 'indopak', label: tr('indopak')),
                       ],
-                      selected: {appState.mushafStyle},
-                      onSelectionChanged:
-                          QuranRepository.instance.indopakAvailable
-                          ? (s) => appState.update(
-                              () => appState.mushafStyle = s.first,
-                            )
+                      selected: appState.mushafStyle,
+                      onChanged: QuranRepository.instance.indopakAvailable
+                          ? (v) =>
+                                appState.update(() => appState.mushafStyle = v)
                           : null,
                     ),
                     if (!QuranRepository.instance.indopakAvailable)

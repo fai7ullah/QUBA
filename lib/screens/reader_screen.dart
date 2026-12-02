@@ -29,7 +29,8 @@ import 'search_screen.dart';
 ///
 /// Audio is per-verse streaming with auto-advance through the surah, in
 /// any of eighteen reciters; a surah downloaded once plays offline (whole
-/// file for Alafasy and Yasser Al-Dosari, verse by verse for the others).
+/// file for Alafasy, verse by verse for the others, including Yasser
+/// Al-Dosari via EveryAyah).
 /// No teacher-feedback banner (QUBA has no teacher service).
 class ReaderScreen extends StatefulWidget {
   const ReaderScreen({

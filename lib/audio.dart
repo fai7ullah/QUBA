@@ -34,17 +34,16 @@ enum VerseRepeatMode {
 /// whole-surah files.
 ///
 /// Quran modes share one player:
-/// - Per-ayah: one mp3 per verse
-///   (audio/{bitrate}/{edition}/{global ayah number}.mp3), auto-advancing
-///   through the surah. [currentAyah] is set while it plays. Every
-///   reciter except Yasser Al-Dosari supports this; for reciters
+/// - Per-ayah: one mp3 per verse, auto-advancing through the surah.
+///   [currentAyah] is set while it plays. Most reciters use the
+///   Islamic Network global-ayah pattern; Yasser Al-Dosari uses
+///   EveryAyah SSSAAA files (see [Reciter.ayahUrlFor]). For reciters
 ///   without whole-surah files this is also how "play surah" and
 ///   downloads work (verse by verse).
-/// - Whole-surah file (Alafasy and Yasser Al-Dosari):
+/// - Whole-surah file (Alafasy):
 ///   audio-surah/{bitrate}/{edition}/{surah}.mp3, streamed when online,
 ///   or played from the app documents folder when downloaded once.
-///   [currentAyah] is null in this mode. Al-Dosari has no per-ayah
-///   files, so a verse tap with him starts the whole surah.
+///   [currentAyah] is null in this mode.
 ///
 /// Name mode: one bundled human pronunciation clip per name
 /// (assets/names/name_NN.ogg — see assets/names/LICENSE.txt for the
@@ -293,8 +292,8 @@ class AudioService {
   /// Plays one verse (downloaded file first, else streamed) and
   /// auto-advances through the surah, honouring the repeat settings.
   Future<void> playAyah(int surah, int ayah) async {
-    // Yasser Al-Dosari has no per-ayah files: a verse tap starts the
-    // whole surah instead of requesting a URL the CDN rejects.
+    // Defensive fallback only: all shipped reciters support
+    // per-ayah playback (Yasser via EveryAyah SSSAAA files).
     if (!_reciter.supportsAyahFiles) {
       await playSurah(surah);
       return;
@@ -313,7 +312,15 @@ class AudioService {
         await player.setAudioSource(AudioSource.file(f.path));
       } else {
         await player.setAudioSource(
-          AudioSource.uri(Uri.parse(_reciter.ayahUrl(global))),
+          AudioSource.uri(
+            Uri.parse(
+              _reciter.ayahUrlFor(
+                surah: surah,
+                ayah: ayah,
+                globalAyahIndex: global,
+              ),
+            ),
+          ),
         );
       }
       if (generation != _sessionGeneration) return;
@@ -532,7 +539,11 @@ class AudioService {
       final count = repo.surah(surah).ayahCount;
       for (var a = 1; a <= count; a++) {
         final global = repo.globalIndexOf(surah, a);
-        final res = await client.get(Uri.parse(_reciter.ayahUrl(global)));
+        final res = await client.get(
+          Uri.parse(
+            _reciter.ayahUrlFor(surah: surah, ayah: a, globalAyahIndex: global),
+          ),
+        );
         if (res.statusCode != 200) return false;
         final f = await _localAyahFile(_reciter.id, global);
         await f.writeAsBytes(res.bodyBytes);
