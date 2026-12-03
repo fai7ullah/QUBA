@@ -159,7 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final fraction = gap.inSeconds <= 0
         ? 0.0
         : (countdown.inSeconds / gap.inSeconds).clamp(0.0, 1.0).toDouble();
-    final ink = p.dark ? p.ink : const Color(0xFF17211B);
+    final ink = p.ink;
     return GlassCard(
       radius: 40,
       blur: 24,
@@ -225,7 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   painter: _RingPainter(
                     fraction: fraction,
                     dark: p.dark,
-                    color: p.dark ? p.activeText : const Color(0xFF0B7A3B),
+                    color: p.dark ? p.activeText : const Color(0xFF7FC4FF),
                   ),
                   child: Center(
                     child: Directionality(
@@ -279,8 +279,8 @@ class _HomeScreenState extends State<HomeScreen> {
             'n': appState.lastReadAyah,
             'total': surah.ayahCount,
           });
-    final ink = p.dark ? p.ink : const Color(0xFF17211B);
-    final soft = p.dark ? p.muted : const Color(0xFF2F3A33);
+    final ink = p.ink;
+    final soft = p.muted;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return GlassCard(
       radius: 38,
@@ -379,7 +379,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   : const Color(0xFFE1E9E4),
                               color: p.dark
                                   ? p.activeText
-                                  : const Color(0xFF0B7A3B),
+                                  : const Color(0xFF7FC4FF),
                             ),
                           ),
                           Positioned(
@@ -438,12 +438,12 @@ class _GlossyPill extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF3CCB76), Color(0xFF0E8A43), Color(0xFF09672F)],
+          colors: [Color(0xFF5FB8FF), Color(0xFF0E8A43), Color(0xFF0B3D91)],
           stops: [0, 0.55, 1],
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0B7A3B).withValues(alpha: 0.38),
+            color: const Color(0xFF7FC4FF).withValues(alpha: 0.38),
             blurRadius: 14,
             offset: const Offset(0, 5),
           ),
@@ -536,7 +536,7 @@ class _RingPainter extends CustomPainter {
       c.translate(0, 4),
       discR,
       Paint()
-        ..color = const Color(0xFF2FB765).withValues(alpha: dark ? 0.15 : 0.22)
+        ..color = const Color(0xFF5FB8FF).withValues(alpha: dark ? 0.15 : 0.22)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
     );
     canvas.drawCircle(
@@ -547,8 +547,8 @@ class _RingPainter extends CustomPainter {
           center: const Alignment(-0.3, -0.5),
           radius: 1.0,
           colors: dark
-              ? const [Color(0x6634D399), Color(0x330A3C2C)]
-              : const [Color(0xFFFFFFFF), Color(0xFFF1FAF4), Color(0xFFDCF1E4)],
+              ? const [Color(0x665FB8FF), Color(0x3306265C)]
+              : const [Color(0x664A90C4), Color(0x590B2A5B)],
         ).createShader(discRect),
     );
     canvas.drawCircle(
@@ -561,8 +561,8 @@ class _RingPainter extends CustomPainter {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: dark
-              ? [Colors.white.withValues(alpha: 0.4), const Color(0x5534D399)]
-              : const [Colors.white, Color(0xFFA8E2C0), Colors.white],
+              ? [Colors.white.withValues(alpha: 0.4), const Color(0x555FB8FF)]
+              : const [Colors.white, Color(0xFFBFD9F2), Colors.white],
         ).createShader(discRect),
     );
     // Specular highlight across the disc's upper half.
@@ -596,7 +596,7 @@ class _RingPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke + 4
         ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFF2FB765).withValues(alpha: 0.4)
+        ..color = const Color(0xFF5FB8FF).withValues(alpha: 0.4)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
     );
     // Deep glossy green arc.
@@ -613,7 +613,7 @@ class _RingPainter extends CustomPainter {
           transform: const GradientRotation(-math.pi / 2),
           colors: dark
               ? [color, color]
-              : const [Color(0xFF2FB765), Color(0xFF0B7A3B), Color(0xFF065A28)],
+              : const [Color(0xFF5FB8FF), Color(0xFF7FC4FF), Color(0xFF0B3D91)],
         ).createShader(ringRect),
     );
     // Thin highlight line along the arc for the wet-glass shine.

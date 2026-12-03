@@ -302,7 +302,7 @@ class _GlassNavBar extends StatelessWidget {
                                     ]
                                   : [
                                       Colors.white.withValues(alpha: 0.18),
-                                      const Color(0xFFEAF7EF)
+                                      const Color(0xFFD9E8F7)
                                           .withValues(alpha: 0.12),
                                     ],
                               begin: Alignment.topLeft,
@@ -319,7 +319,7 @@ class _GlassNavBar extends StatelessWidget {
                               BoxShadow(
                                 color: p.dark
                                     ? p.shadow
-                                    : const Color(0xFF146441)
+                                    : const Color(0xFF0B3D91)
                                           .withValues(alpha: 0.12),
                                 blurRadius: 35,
                                 offset: const Offset(0, 12),
@@ -523,7 +523,7 @@ class _NavItem extends StatelessWidget {
                   Icon(
                     icon,
                     size: 24,
-                    color: p.dark ? p.muted : const Color(0xFF17211B),
+                    color: p.ink,
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -534,7 +534,7 @@ class _NavItem extends StatelessWidget {
                       fontSize: 13,
                       height: 1.1,
                       fontWeight: FontWeight.w500,
-                      color: p.dark ? p.muted : const Color(0xFF77786F),
+                      color: p.muted,
                     ),
                   ),
                 ],

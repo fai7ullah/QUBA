@@ -15,7 +15,7 @@ import 'theme.dart';
 /// request — the background is plain now. Only the logo mark and the
 /// functional prayer medallions remain.
 
-const Color _gold = Color(0xFF2E9E5B);
+const Color _gold = Color(0xFF2E7CC4);
 
 // ---------------------------------------------------------------------------
 // Header
@@ -41,7 +41,7 @@ class QubaHeader extends StatelessWidget {
     // gradient, fine bright border, soft green ambient shadow.
     gradient: LinearGradient(
       colors: p.dark
-          ? [const Color(0xA6144D3A), const Color(0x8C0A3C2C)]
+          ? [const Color(0xA60B2E5E), const Color(0x8C06265C)]
           : [
               Colors.white.withValues(alpha: 0.46),
               const Color(0xFFDFF3E7).withValues(alpha: 0.34),
@@ -59,7 +59,7 @@ class QubaHeader extends StatelessWidget {
       BoxShadow(
         color: p.dark
             ? p.shadow
-            : const Color(0xFF146441).withValues(alpha: 0.12),
+            : const Color(0xFF0B3D91).withValues(alpha: 0.12),
         blurRadius: 35,
         offset: const Offset(0, 12),
       ),

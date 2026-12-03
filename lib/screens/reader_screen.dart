@@ -377,7 +377,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     final audio = AudioService.instance;
     return Scaffold(
       // Brown Juz-book paper behind the verse cards (Umar, 2026-11-28).
-      body: PaperBackground(
+      body: QubaBackground(
         child: SafeArea(
           child: AnimatedBuilder(
             animation: _audioListenable,
@@ -576,7 +576,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
     // Yellow highlight on the playing verse, as in the reference.
     // A deeper gold-olive in dark mode so the text stays readable.
     final highlight = isCurrent
-        ? (p.dark ? const Color(0xFF7A6A1F) : const Color(0xFFFFF6A5))
+        ? const Color(0xFF7A6A1F)
         : null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),

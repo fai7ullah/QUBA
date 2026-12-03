@@ -92,7 +92,7 @@ class ExtrasScreen extends StatelessWidget {
       Icons.text_snippet_rounded,
       'tafsir',
       'tafsir_desc',
-      Color(0xFF2E7D32),
+      Color(0xFF0B3D91),
       'tafsir',
     ),
     // Word-by-word row hidden: no licensed word data (phase 2).

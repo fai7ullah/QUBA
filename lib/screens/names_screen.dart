@@ -282,7 +282,7 @@ class _NamesScreenState extends State<NamesScreen> {
                 fontSize: 22,
                 fontWeight: FontWeight.w900,
                 height: 1.15,
-                color: p.dark ? p.ink : const Color(0xFF0B3D2A),
+                color: p.ink,
               ),
             ),
             const SizedBox(height: 7),
@@ -386,7 +386,7 @@ class _NamesScreenState extends State<NamesScreen> {
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
-            color: p.dark ? p.ink : const Color(0xFF0B3D2A),
+            color: p.ink,
           ),
         ),
         const SizedBox(width: 12),
@@ -463,7 +463,7 @@ class _NamesScreenState extends State<NamesScreen> {
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
-                      color: p.dark ? p.muted : const Color(0xFF14532D),
+                      color: p.muted,
                     ),
                   ),
                 ),

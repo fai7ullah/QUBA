@@ -484,7 +484,7 @@ class _MedallionPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     const gold = Color(0xFFB78F3E);
     final fill = Paint()
-      ..color = dark ? const Color(0xFF14291F) : const Color(0xFFFFFBF0)
+      ..color = dark ? const Color(0xFF0A1E3D) : const Color(0xFFFFFBF0)
       ..style = PaintingStyle.fill;
     final ring = Paint()
       ..color = gold
@@ -595,7 +595,7 @@ class _BannerPainter extends CustomPainter {
       ..color = gold
       ..style = PaintingStyle.fill;
     final panel = Paint()
-      ..color = dark ? const Color(0xFF0F2A20) : const Color(0xFFFFFDF6)
+      ..color = dark ? const Color(0xFF081A33) : const Color(0xFFFFFDF6)
       ..style = PaintingStyle.fill;
     final w = size.width;
     final h = size.height;

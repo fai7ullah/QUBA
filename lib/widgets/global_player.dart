@@ -172,7 +172,7 @@ class _GlobalPlayerBar extends StatelessWidget {
           BoxShadow(
             color: p.dark
                 ? p.shadow
-                : const Color(0xFF2E9E7B).withValues(alpha: 0.22),
+                : const Color(0xFF5FB8FF).withValues(alpha: 0.22),
             blurRadius: 26,
             offset: const Offset(0, 10),
           ),

@@ -11,11 +11,9 @@ import 'theme.dart';
 /// Shared QUBA widgets — the liquid-glass design system.
 /// Every screen is built from these so light/dark stay consistent.
 
-/// Full-screen v4 background: a visible QUBA sunburst behind the
-/// glass. Light mode uses mint/white rays with emerald/gold accent
-/// rays; dark mode uses black/deep rays with emerald/white accents.
-/// The eight-point star pattern gives the clear glass structure to
-/// sit over in Flutter's BackdropFilter approximation.
+/// Full-screen app background (build-29): Umar's blue mosque
+/// picture behind the glass UI, with only a subtle dark-blue
+/// readability scrim so the white text stays readable.
 class QubaBackground extends StatelessWidget {
   const QubaBackground({super.key, required this.child});
   final Widget child;
@@ -23,164 +21,45 @@ class QubaBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: p.dark
-              ? const [Color(0xFF050505), Color(0xFF0A140E)]
-              : const [Color(0xFFFDFEFD), Color(0xFFEAF7EF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: RepaintBoundary(
-              child: IgnorePointer(
-                child: CustomPaint(painter: _V4SunburstPainter(dark: p.dark)),
-              ),
-            ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: Image.asset(
+            p.dark
+                ? 'assets/images/quba_background_dark.jpg'
+                : 'assets/images/quba_background.jpg',
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
           ),
-          Positioned.fill(
-            child: RepaintBoundary(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _V4StarPatternPainter(
-                    color: p.dark
-                        ? Colors.white.withValues(alpha: 0.35)
-                        : QubaColors.emerald.withValues(alpha: 0.40),
-                  ),
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: p.dark
+                      ? const [
+                          Color(0x59051E3D),
+                          Color(0x40051E3D),
+                          Color(0x66051E3D),
+                        ]
+                      : const [
+                          Color(0x330B2A5B),
+                          Color(0x1F0B2A5B),
+                          Color(0x4D0B2A5B),
+                        ],
                 ),
               ),
             ),
           ),
-          child,
-        ],
-      ),
+        ),
+        child,
+      ],
     );
   }
-}
-
-class _V4SunburstPainter extends CustomPainter {
-  const _V4SunburstPainter({required this.dark});
-  final bool dark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.5, -size.height * 0.107);
-    final radius = math.max(size.width, size.height) * 3.0;
-    const rays = 36;
-    final step = 2 * math.pi / rays;
-    final paint = Paint()..style = PaintingStyle.fill;
-
-    Path wedge(double a0, double a1) => Path()
-      ..moveTo(center.dx, center.dy)
-      ..lineTo(
-        center.dx + radius * math.cos(a0),
-        center.dy + radius * math.sin(a0),
-      )
-      ..lineTo(
-        center.dx + radius * math.cos(a1),
-        center.dy + radius * math.sin(a1),
-      )
-      ..close();
-
-    for (var i = 0; i < rays; i++) {
-      paint.color = dark
-          ? (i.isEven ? const Color(0xFF050505) : const Color(0xFF0C2A1B))
-          : (i.isEven ? const Color(0xFFC4EDD6) : const Color(0xFFF6FFF9));
-      canvas.drawPath(wedge(i * step, (i + 1) * step), paint);
-    }
-
-    for (var i = 0; i < rays; i++) {
-      if (i % 3 != 0 && i % 5 != 0) continue;
-      final mid = i * step + step * 0.5;
-      final half = step * (i % 3 == 0 ? 0.07 : 0.03);
-      paint.color = i % 3 == 0
-          ? (dark ? const Color(0xCC12B76A) : const Color(0xB30B5F3B))
-          : (dark ? const Color(0x80FFFFFF) : const Color(0xCCD9B44A));
-      canvas.drawPath(wedge(mid - half, mid + half), paint);
-    }
-
-    final glow = Paint()
-      ..shader =
-          RadialGradient(
-            colors: [
-              (dark ? const Color(0x660B5F3B) : const Color(0x4D12B76A)),
-              Colors.transparent,
-            ],
-          ).createShader(
-            Rect.fromCircle(
-              center: Offset(size.width * 0.85, size.height * 0.39),
-              radius: size.width * 0.67,
-            ),
-          );
-    canvas.drawCircle(
-      Offset(size.width * 0.85, size.height * 0.39),
-      size.width * 0.67,
-      glow,
-    );
-    final glow2 = Paint()
-      ..shader =
-          RadialGradient(
-            colors: [
-              (dark ? const Color(0x660B5F3B) : const Color(0x4D12B76A)),
-              Colors.transparent,
-            ],
-          ).createShader(
-            Rect.fromCircle(
-              center: Offset(size.width * 0.10, size.height * 0.76),
-              radius: size.width * 0.67,
-            ),
-          );
-    canvas.drawCircle(
-      Offset(size.width * 0.10, size.height * 0.76),
-      size.width * 0.67,
-      glow2,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _V4SunburstPainter oldDelegate) =>
-      oldDelegate.dark != dark;
-}
-
-class _V4StarPatternPainter extends CustomPainter {
-  const _V4StarPatternPainter({required this.color});
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4;
-    const step = 58.0;
-    for (double y = 36; y < size.height + step; y += step) {
-      for (double x = 28; x < size.width + step; x += step) {
-        final path = Path();
-        for (var i = 0; i < 16; i++) {
-          final a = math.pi * i / 8;
-          final r = i.isEven ? 7.0 : 3.15;
-          final px = x + math.cos(a) * r;
-          final py = y + math.sin(a) * r;
-          if (i == 0) {
-            path.moveTo(px, py);
-          } else {
-            path.lineTo(px, py);
-          }
-        }
-        path.close();
-        canvas.drawPath(path, paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _V4StarPatternPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 class _GlassRimPainter extends CustomPainter {
@@ -194,7 +73,7 @@ class _GlassRimPainter extends CustomPainter {
     final hairline = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
-      ..color = dark ? const Color(0x59000000) : const Color(0x330B5F3B);
+      ..color = dark ? const Color(0x59000000) : const Color(0x330B2A5B);
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(radius)),
       hairline,
@@ -330,8 +209,8 @@ class GlassCard extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    const Color(0xFF2E9E7B).withValues(alpha: 0),
-                    const Color(0xFF2E9E7B)
+                    const Color(0xFF5FB8FF).withValues(alpha: 0),
+                    const Color(0xFF5FB8FF)
                         .withValues(alpha: p.dark ? 0.05 : 0.04),
                   ],
                   begin: Alignment.topCenter,
@@ -375,7 +254,7 @@ class GlassCard extends StatelessWidget {
             BoxShadow(
               color: p.dark
                   ? p.shadow
-                  : const Color(0xFF0B5F3B).withValues(alpha: 0.10),
+                  : const Color(0xFF0B3D91).withValues(alpha: 0.10),
               // List cards (no backdrop blur) get a cheaper shadow
               // so long scrolling lists stay smooth; major blurred
               // surfaces keep the deeper liquid-glass shadow.
@@ -383,7 +262,7 @@ class GlassCard extends StatelessWidget {
               offset: Offset(0, effectiveBlur > 0 ? 12 : 5),
             ),
             const BoxShadow(
-              color: Color(0x1A2E9E7B),
+              color: Color(0x1A5FB8FF),
               blurRadius: 30,
               spreadRadius: -6,
               offset: Offset(0, 6),
@@ -421,7 +300,7 @@ class GlassCard extends StatelessWidget {
 /// same green ramp the Next Prayer pill uses, lifted in dark mode so
 /// icons stay luminous on the night surfaces.
 List<Color> glossyGreen(QubaPalette p) => [
-  p.dark ? const Color(0xFF8FE8B4) : const Color(0xFF3CCB76),
+  p.dark ? const Color(0xFFBFE0FF) : const Color(0xFF5FB8FF),
   p.emerald,
   p.dark ? QubaColors.emerald : p.emeraldDeep,
 ];
@@ -735,7 +614,7 @@ class GlassSegmentedControl<T> extends StatelessWidget {
                                   ]
                                 : [
                                     Colors.white.withValues(alpha: 0.18),
-                                    const Color(0xFFEAF7EF)
+                                    const Color(0xFFD9E8F7)
                                         .withValues(alpha: 0.12),
                                   ],
                             begin: Alignment.topLeft,
@@ -1057,7 +936,7 @@ class PrayerMedallion extends StatelessWidget {
   final String? prayer;
 
   static const Color _sun = Color(0xFFF58A1F);
-  static const Color _green = Color(0xFF0B7A3B);
+  static const Color _green = Color(0xFF7FC4FF);
 
   @override
   Widget build(BuildContext context) {
@@ -1112,7 +991,7 @@ class PrayerMedallion extends StatelessWidget {
         gradient: RadialGradient(
           center: const Alignment(-0.45, -0.55),
           colors: p.dark
-              ? [const Color(0x4034D399), const Color(0x1A34D399)]
+              ? [const Color(0x405FB8FF), const Color(0x1A5FB8FF)]
               : [Colors.white.withValues(alpha: 0.98), const Color(0xFFE2F2E8)],
         ),
         border: Border.all(
@@ -1121,7 +1000,7 @@ class PrayerMedallion extends StatelessWidget {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF2E9E7B).withValues(alpha: 0.14),
+            color: const Color(0xFF5FB8FF).withValues(alpha: 0.14),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -1577,7 +1456,7 @@ class PrayerScheduleCard extends StatelessWidget {
   Widget _row(BuildContext context, PrayerEntry e, bool isNext) {
     final p = QubaPalette.of(context);
     final notify = appState.prayerNotify[e.name] ?? false;
-    final textColor = isNext ? (p.dark ? p.activeText : p.emerald) : p.ink;
+    final textColor = isNext ? Colors.white : p.ink;
     // On Home (the reference layout) the panel shows only icon, name
     // and time; the reminder bells live on the full Prayer screen
     // (this same card without a View All header), so no reminder
@@ -1639,9 +1518,7 @@ class PrayerScheduleCard extends StatelessWidget {
       decoration: isNext
           ? BoxDecoration(
               gradient: LinearGradient(
-                colors: p.dark
-                    ? [p.activeFill, p.activeFill]
-                    : const [Color(0xFFDDF4E5), Color(0xFFCDEED8)],
+                colors: [p.activeFill, p.activeFill],
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
               ),
@@ -1654,7 +1531,7 @@ class PrayerScheduleCard extends StatelessWidget {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF2E9E7B).withValues(alpha: 0.12),
+                  color: const Color(0xFF5FB8FF).withValues(alpha: 0.12),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
