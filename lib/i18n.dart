@@ -120,6 +120,20 @@ class QubaStrings {
       'ur': "اگلی نماز",
       'ar': "الصلاة القادمة",
     },
+    "prayer_completed": {
+      'en': "Completed",
+      'ps': "بشپړ شو",
+      'fa': "انجام شد",
+      'ur': "مکمل",
+      'ar': "اكتملت",
+    },
+    "prayer_upcoming": {
+      'en': "Upcoming",
+      'ps': "راتلونکی",
+      'fa': "پیش رو",
+      'ur': "آنے والی",
+      'ar': "قادمة",
+    },
     "in": {'en': "in", 'ps': "په", 'fa': "در", 'ur': "میں", 'ar': "بعد"},
     "today": {
       'en': "Today",

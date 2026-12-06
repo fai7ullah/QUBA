@@ -72,7 +72,7 @@ class SettingsScreen extends StatelessWidget {
         // across the IndexedStack (2026-11-21: this list scrolled down
         // and would not scroll back up on the owner's phone).
         primary: false,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
           _section(context, tr('appearance')),
           GlassCard(

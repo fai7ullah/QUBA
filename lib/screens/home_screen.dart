@@ -1,10 +1,9 @@
 import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../data.dart';
+import '../hadith/hadith_repo.dart';
 import '../decor.dart';
 import '../i18n.dart';
 import '../notifications.dart';
@@ -115,9 +114,9 @@ class _HomeScreenState extends State<HomeScreen> {
           primary: false,
           padding: EdgeInsets.zero,
           children: [
-            QubaHeader(onSettings: () => widget.onGoTab(3)),
+            QubaHeader(onSettings: () => widget.onGoTab(4)),
             Padding(
-              padding: EdgeInsets.fromLTRB(18, 0, 18, 120 + bottomInset),
+              padding: EdgeInsets.fromLTRB(18, 14, 18, 28 + bottomInset),
               child: Column(
                 children: [
                   _nextPrayerCard(context, next, now, today),
@@ -130,6 +129,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 18),
                   _continueReadingCard(context),
+                  const SizedBox(height: 18),
+                  _hadithCategories(context),
                 ],
               ),
             ),
@@ -148,114 +149,137 @@ class _HomeScreenState extends State<HomeScreen> {
     final p = QubaPalette.of(context);
     var countdown = next.time.difference(now);
     if (countdown.isNegative) countdown = Duration.zero;
-    // Ring = share of the gap since the previous prayer still to wait.
-    DateTime? prev;
-    for (final e in today) {
-      if (e.time.isBefore(now)) prev = e.time;
-    }
-    final gap = prev == null
-        ? const Duration(hours: 6)
-        : next.time.difference(prev);
-    final fraction = gap.inSeconds <= 0
-        ? 0.0
-        : (countdown.inSeconds / gap.inSeconds).clamp(0.0, 1.0).toDouble();
-    final ink = p.ink;
-    return GlassCard(
-      radius: 40,
-      blur: 24,
-      padding: const EdgeInsets.fromLTRB(24, 20, 16, 20),
-      onTap: widget.onOpenPrayer,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Ring scales with the card (reference proportions), clamped
-          // so narrow screens keep room for the prayer name.
-          final ringSize = (constraints.maxWidth * 0.34)
-              .clamp(112.0, 152.0)
-              .toDouble();
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+    final dateChip = '${tr('today')} • ${PrayerService.hijriString(next.time)}';
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: widget.onOpenPrayer,
+        child: Ink(
+          key: const ValueKey('home-next-prayer-card'),
+          padding: const EdgeInsets.fromLTRB(20, 18, 18, 18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF0B5F3B), Color(0xFF043D27)],
+            ),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: p.gold.withValues(alpha: 0.75), width: 1.2),
+            boxShadow: [
+              BoxShadow(color: p.shadow, blurRadius: 18, offset: const Offset(0, 8)),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const _GlossyPill(),
-                    const SizedBox(height: 8),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        trPrayer(next.name),
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 48,
-                          fontWeight: FontWeight.w900,
-                          height: 1.05,
-                          color: ink,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.schedule_rounded, size: 26, color: ink),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: AlignmentDirectional.centerStart,
-                            child: Text(
-                              '${tr('in')} ${PrayerService.formatCountdownLong(countdown)}',
-                              maxLines: 1,
-                              style: TextStyle(fontSize: 20, color: ink),
+                        Text(
+                          tr('next_prayer').toUpperCase(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.1,
+                            color: Color(0xFFE3C27A),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            '${trPrayer(next.name)} • ${PrayerService.formatTime(next.time)}',
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 31,
+                              height: 1.05,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
                             ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${tr('in')} ${PrayerService.formatCountdownLong(countdown)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFFE3C27A),
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              SizedBox(
-                width: ringSize,
-                height: ringSize,
-                child: CustomPaint(
-                  painter: _RingPainter(
-                    fraction: fraction,
-                    dark: p.dark,
-                    color: p.dark ? p.activeText : const Color(0xFF2E9E63),
                   ),
-                  child: Center(
-                    child: Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 28),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            PrayerService.formatCountdown(countdown),
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 30,
-                              fontWeight: FontWeight.w800,
-                              color: ink,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                  const SizedBox(width: 12),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFE3C27A), width: 1.4),
                     ),
+                    child: const Icon(
+                      Icons.schedule_rounded,
+                      color: Color(0xFFE3C27A),
+                      size: 24,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.45)),
+                  ),
+                  child: Text(
+                    dateChip,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, color: Colors.white),
                   ),
                 ),
               ),
             ],
-          );
-        },
+          ),
+        ),
       ),
+    );
+  }
+
+  Widget _sectionTitle(IconData icon, String title) {
+    final p = QubaPalette.of(context);
+    return Row(
+      children: [
+        Icon(icon, size: 22, color: p.emeraldDeep),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            title.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.4,
+              color: p.emeraldDeep,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -267,137 +291,181 @@ class _HomeScreenState extends State<HomeScreen> {
     final surah = repo.loaded && hasPlace
         ? repo.surah(appState.lastReadSurah)
         : null;
-    final globalPos = repo.loaded && hasPlace
-        ? repo.globalIndexOf(appState.lastReadSurah, appState.lastReadAyah)
-        : 1;
-    final progress = (globalPos / 6236.0).clamp(0.0, 1.0);
+    final progress = surah == null
+        ? 0.0
+        : (appState.lastReadAyah / surah.ayahCount).clamp(0.0, 1.0).toDouble();
     final pct = (progress * 100).round();
-    final String? surahName = surah?.nameEnglish;
     final verseLine = surah == null
         ? null
         : trf('verse_of', {
             'n': appState.lastReadAyah,
             'total': surah.ayahCount,
           });
-    final ink = p.ink;
-    final soft = p.muted;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    return GlassCard(
-      radius: 38,
-      blur: 24,
-      padding: const EdgeInsets.fromLTRB(20, 16, 18, 16),
-      onTap: () => widget.onOpenReader(
-        hasPlace ? appState.lastReadSurah : 1,
-        hasPlace ? appState.lastReadAyah : 1,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 2.4,
-            height: 52,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(1.2),
-              color: p.emerald,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(Icons.menu_book_rounded, tr('continue_reading')),
+        const SizedBox(height: 10),
+        GlassCard(
+          radius: 18,
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+          onTap: () => widget.onOpenReader(
+            hasPlace ? appState.lastReadSurah : 1,
+            hasPlace ? appState.lastReadAyah : 1,
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr('continue_reading'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w600,
-                              color: p.emerald,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            surahName ?? tr('start_fatihah'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                              color: ink,
-                            ),
-                          ),
-                          if (verseLine != null)
-                            Text(
-                              verseLine,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 15.5, color: soft),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    GlassBubble(
-                      width: 50,
-                      height: 50,
-                      glow: true,
-                      child: GlossyIcon(
-                        rtl
-                            ? Icons.chevron_left_rounded
-                            : Icons.chevron_right_rounded,
-                        size: 32,
-                        colors: glossyGreen(p),
-                      ),
-                    ),
-                  ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                surah?.nameEnglish ?? tr('start_fatihah'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w900,
+                  color: p.ink,
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: LinearProgressIndicator(
-                              value: progress,
-                              minHeight: 8,
-                              backgroundColor: p.dark
-                                  ? Colors.white.withValues(alpha: 0.12)
-                                  : const Color(0xFFE1E9E4),
-                              color: p.dark
-                                  ? p.activeText
-                                  : const Color(0xFF2E9E63),
-                            ),
-                          ),
-                        ],
+              ),
+              if (verseLine != null) ...[
+                const SizedBox(height: 3),
+                Text(
+                  verseLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14.5, color: p.muted),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 6,
+                        backgroundColor: p.dark
+                            ? Colors.white.withValues(alpha: 0.14)
+                            : const Color(0xFFE8D6B5),
+                        color: p.gold,
                       ),
                     ),
-                    const SizedBox(width: 14),
-                    SizedBox(
-                      width: 50,
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
                       child: Text(
-                        '$pct%',
-                        textAlign: TextAlign.center,
+                        surah == null ? '$pct%' : '${appState.lastReadAyah} / ${surah.ayahCount} • $pct%',
+                        maxLines: 1,
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: ink,
+                          color: p.muted,
                         ),
                       ),
                     ),
-                  ],
+                  ),
+                  const SizedBox(width: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: p.gold,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      tr('continue'),
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _hadithCategories(BuildContext context) {
+    final p = QubaPalette.of(context);
+    return FutureBuilder<void>(
+      future: HadithEncRepository.instance.ensureLanguage(
+        HadithEncRepository.instance.defaultLanguageForApp(appState.lang),
+      ),
+      builder: (context, snapshot) {
+        final repo = HadithEncRepository.instance;
+        final lang = repo.defaultLanguageForApp(appState.lang);
+        final roots = repo.rootCategories.take(4).toList();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _sectionTitle(Icons.auto_awesome_rounded, tr('hadith_categories')),
+            const SizedBox(height: 10),
+            if (roots.isEmpty)
+              GlassCard(
+                radius: 18,
+                padding: const EdgeInsets.all(16),
+                onTap: () => widget.onGoTab(2),
+                child: Text(
+                  tr('hadith_title'),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.ink),
                 ),
-              ],
+              )
+            else
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < roots.length; i++) ...[
+                    Expanded(
+                      child: _hadithCategoryTile(
+                        p,
+                        _categoryIcon(i),
+                        repo.categoryTitle(roots[i].id, lang),
+                      ),
+                    ),
+                    if (i != roots.length - 1) const SizedBox(width: 10),
+                  ],
+                ],
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  IconData _categoryIcon(int index) => switch (index % 4) {
+    0 => Icons.menu_book_rounded,
+    1 => Icons.mosque_rounded,
+    2 => Icons.favorite_rounded,
+    _ => Icons.spa_rounded,
+  };
+
+  Widget _hadithCategoryTile(QubaPalette p, IconData icon, String title) {
+    return GlassCard(
+      radius: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      onTap: () => widget.onGoTab(2),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GoldMedallionIcon(icon: icon, size: 46, iconSize: 23),
+          const SizedBox(height: 7),
+          Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.15,
+              fontWeight: FontWeight.w700,
+              color: p.ink,
             ),
           ),
         ],
@@ -406,102 +474,3 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// Solid "Next Prayer" label pill: emerald fill, gold border.
-class _GlossyPill extends StatelessWidget {
-  const _GlossyPill();
-
-  @override
-  Widget build(BuildContext context) {
-    final p = QubaPalette.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: p.emerald,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: p.gold, width: 1.4),
-        boxShadow: [
-          BoxShadow(
-            color: p.shadow,
-            blurRadius: 12,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 7),
-        child: Text(
-          tr('next_prayer'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Solid countdown ring: a thick emerald arc for the share of the
-/// wait still left (clockwise from the top), around a solid disc
-/// with a gold rim.
-class _RingPainter extends CustomPainter {
-  const _RingPainter({
-    required this.fraction,
-    required this.dark,
-    required this.color,
-  });
-  final double fraction;
-  final bool dark;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const stroke = 14.0;
-    final c = size.center(Offset.zero);
-    final r = size.width / 2 - stroke / 2 - 3;
-    final discR = r - stroke / 2 - 5;
-    final ringRect = Rect.fromCircle(center: c, radius: r);
-
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..color = dark ? const Color(0xFF14532D) : const Color(0xFFDDF4E5),
-    );
-    canvas.drawCircle(
-      c,
-      discR,
-      Paint()..color = dark ? const Color(0xFF0B1F18) : Colors.white,
-    );
-    canvas.drawCircle(
-      c,
-      discR,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = const Color(0xFFC9A45C),
-    );
-
-    if (fraction <= 0) return;
-    final sweep = 2 * math.pi * fraction;
-    canvas.drawArc(
-      ringRect,
-      -math.pi / 2,
-      sweep,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..strokeCap = StrokeCap.round
-        ..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _RingPainter old) =>
-      old.fraction != fraction || old.dark != dark || old.color != color;
-}

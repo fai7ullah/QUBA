@@ -10,10 +10,10 @@ import 'package:quba/prayer_service.dart';
 import 'package:quba/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Reference-layout checks for the Golden Arch Home: arch picture
-/// header + settings button, Next
-/// Prayer ring, six aligned prayer rows with right-aligned times,
-/// Continue Reading progress, and the four-tab floating nav.
+/// Reference-layout checks for the Golden Arch Home: integrated
+/// golden arch header, dark emerald Next Prayer card, compact
+/// prayer rows with status, Continue Reading, Hadith categories,
+/// and the fixed five-tab bottom bar.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -49,22 +49,17 @@ void main() {
   testWidgets('Home matches the reference layout at 390px', (tester) async {
     await pumpHome(tester, const Size(390, 844));
 
-    // Header capsule + separate settings button.
+    // Integrated golden arch header + settings action.
+    expect(find.byKey(const ValueKey('quba-golden-arch-header')), findsOneWidget);
     expect(find.text('QUBA'), findsOneWidget);
     expect(find.text('Your Islamic Companion'), findsOneWidget);
     expect(find.byIcon(Icons.settings_rounded), findsNWidgets(2));
 
-    // Next Prayer card with a large countdown ring.
-    expect(find.text('Next Prayer'), findsOneWidget);
-    var ringFound = false;
-    for (final e in find.byType(CustomPaint).evaluate()) {
-      if (tester.getSize(find.byWidget(e.widget)).width >= 112) {
-        ringFound = true;
-      }
-    }
-    expect(ringFound, isTrue, reason: 'countdown ring >= 112px');
+    // Dark emerald Next Prayer card like the sample (no ring).
+    expect(find.byKey(const ValueKey('home-next-prayer-card')), findsOneWidget);
+    expect(find.text('NEXT PRAYER'), findsOneWidget);
 
-    // Six prayer rows; header medallion + one oval bubble per row.
+    // Six compact prayer rows with status text.
     for (final name in [
       'Fajr',
       'Sunrise',
@@ -75,7 +70,8 @@ void main() {
     ]) {
       expect(find.text(name), findsWidgets, reason: name);
     }
-    expect(find.byType(PrayerMedallion), findsNWidgets(7));
+    expect(find.text('Upcoming'), findsOneWidget);
+    expect(find.byType(PrayerMedallion), findsNothing);
 
     // Prayer times share one right edge.
     final today = PrayerService.dayList(DateTime.now(), appState);
@@ -90,27 +86,36 @@ void main() {
     }
 
     // Continue Reading shows the real place and a matching percent.
-    expect(find.text('Continue Reading'), findsOneWidget);
+    expect(find.text('CONTINUE READING'), findsOneWidget);
     expect(find.text('Al-Baqara'), findsOneWidget);
     expect(find.text('verse 270 of 286'), findsOneWidget);
     final bar = tester.widget<LinearProgressIndicator>(
       find.byType(LinearProgressIndicator),
     );
     final pct = ((bar.value ?? 0) * 100).round();
-    expect(find.text('$pct%'), findsOneWidget);
+    expect(find.text('270 / 286 • $pct%'), findsOneWidget);
+    expect(find.text('CATEGORIES'), findsOneWidget);
 
-    // Four-tab nav, fixed at the bottom.
-    for (final label in ['Home', 'Quran', 'Extras', 'Settings']) {
-      expect(find.text(label), findsOneWidget, reason: label);
+    // Fixed five-tab bottom bar attached to the screen edge.
+    expect(find.byKey(const ValueKey('quba-fixed-bottom-bar')), findsOneWidget);
+    for (final label in ['Home', 'Quran', 'Hadith', 'Extras', 'Settings']) {
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('quba-fixed-bottom-bar')),
+          matching: find.text(label),
+        ),
+        findsOneWidget,
+        reason: label,
+      );
     }
   });
 
   testWidgets('Home reference layout fits at 320px', (tester) async {
     await pumpHome(tester, const Size(320, 844));
     expect(find.text('QUBA'), findsOneWidget);
-    expect(find.text('Next Prayer'), findsOneWidget);
-    expect(find.byType(PrayerMedallion), findsNWidgets(7));
-    expect(find.text('Continue Reading'), findsOneWidget);
+    expect(find.text('NEXT PRAYER'), findsOneWidget);
+    expect(find.byType(PrayerMedallion), findsNothing);
+    expect(find.text('CONTINUE READING'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

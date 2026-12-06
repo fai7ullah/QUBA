@@ -137,7 +137,7 @@ class ExtrasScreen extends StatelessWidget {
       // NOT primary: see home_screen.dart — each tab owns its scroll
       // state instead of sharing the route's PrimaryScrollController.
       primary: false,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       children: [
         Text(
           tr('extras'),
@@ -193,19 +193,10 @@ class ExtrasScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         onTap: () => onOpenFeature(row.$5),
         child: SizedBox(
-          height: 64,
+          height: 72,
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: row.$4.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(row.$1, size: 24, color: row.$4),
-              ),
+              GoldMedallionIcon(icon: row.$1, size: 52, iconSize: 26),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -217,7 +208,7 @@ class ExtrasScreen extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 15.5,
+                        fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: p.ink,
                       ),

@@ -103,7 +103,7 @@ class _HadithScreenState extends State<HadithScreen> {
         child: SafeArea(
           child: ListView(
             primary: false,
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 120),
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
             children: [
               TitleRow(
                 title: tr('hadith_title'),
@@ -263,6 +263,12 @@ class _HadithScreenState extends State<HadithScreen> {
       onTap: () => _openCategory(category.id),
       child: Row(
         children: [
+          GoldMedallionIcon(
+            icon: _categoryIcon(category.id),
+            size: 50,
+            iconSize: 25,
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -280,7 +286,7 @@ class _HadithScreenState extends State<HadithScreen> {
                 const SizedBox(height: 4),
                 Text(
                   trf('hadith_count', {'n': category.count}),
-                  style: TextStyle(fontSize: 13.5, color: p.muted),
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.emerald),
                 ),
               ],
             ),
@@ -290,6 +296,17 @@ class _HadithScreenState extends State<HadithScreen> {
         ],
       ),
     );
+  }
+
+  IconData _categoryIcon(String categoryId) {
+    final title = _repo.categoryTitle(categoryId, _languageCode).toLowerCase();
+    if (title.contains('quran') || title.contains('qur')) return Icons.menu_book_rounded;
+    if (title.contains('prayer') || title.contains('worship') || title.contains('jurisprudence')) return Icons.mosque_rounded;
+    if (title.contains('creed') || title.contains('faith')) return Icons.favorite_rounded;
+    if (title.contains('virtue') || title.contains('manners') || title.contains('ethic')) return Icons.spa_rounded;
+    if (title.contains('seerah') || title.contains('history')) return Icons.history_edu_rounded;
+    if (title.contains('dawah') || title.contains('call')) return Icons.campaign_rounded;
+    return Icons.auto_stories_rounded;
   }
 
   Widget _resultsSection(QubaPalette p) {
@@ -390,7 +407,7 @@ class _HadithCategoryScreenState extends State<_HadithCategoryScreen> {
         child: SafeArea(
           child: ListView(
             primary: false,
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 120),
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
             children: [
               TitleRow(
                 title: _repo.categoryTitle(
@@ -412,6 +429,12 @@ class _HadithCategoryScreenState extends State<_HadithCategoryScreen> {
                     onTap: () => _openCategory(child.id),
                     child: Row(
                       children: [
+                        const GoldMedallionIcon(
+                          icon: Icons.auto_stories_rounded,
+                          size: 42,
+                          iconSize: 21,
+                        ),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             _repo.categoryTitle(child.id, widget.languageCode),
@@ -642,7 +665,7 @@ class _HadithDetailScreenState extends State<_HadithDetailScreen> {
         child: SafeArea(
           child: ListView(
             primary: false,
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 120),
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
             children: [
               TitleRow(
                 title: tr('hadith_title'),

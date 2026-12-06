@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quba/app_state.dart';
 import 'package:quba/data.dart';
+import 'package:quba/hadith/hadith_screen.dart';
 import 'package:quba/main.dart';
 import 'package:quba/mushaf_data.dart';
 import 'package:quba/notifications.dart';
@@ -30,7 +31,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// `primary: false` with its own controller) and the on-device
 /// verdict is the real test.
 ///
-/// Test A pumps the REAL Shell (all four tabs in the IndexedStack).
+/// Test A pumps the REAL Shell (all five tabs in the IndexedStack).
 /// Test B pumps SettingsScreen alone (the squeeze-audit harness
 /// shape). Test E asserts no tab shares the route controller. Test H
 /// scrolls EVERY tab down and back up (the class audit).
@@ -425,6 +426,7 @@ void main() {
     final tabs = <(String, Type)>[
       ('Home', HomeScreen),
       ('Quran', QuranScreen),
+      ('Hadith', HadithScreen),
       ('Extras', ExtrasScreen),
       ('Settings', SettingsScreen),
     ];
@@ -482,7 +484,7 @@ void main() {
     await tester.pumpWidget(const QubaApp());
     await pumpFrames(tester);
 
-    // The bottom bar has four tabs; Prayer is not one of them.
+    // The fixed bottom bar has five tabs; Prayer is not one of them.
     expect(find.text('Prayer'), findsNothing);
 
     // Prayer Times "View All" opens the full Prayer screen.
@@ -494,7 +496,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
     await pumpFrames(tester);
     expect(find.byType(PrayerScreen), findsNothing);
-    await tester.tap(find.text('Next Prayer'));
+    await tester.tap(find.text('NEXT PRAYER'));
     await pumpFrames(tester);
     expect(find.byType(PrayerScreen), findsOneWidget);
   });

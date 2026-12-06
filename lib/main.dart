@@ -215,8 +215,9 @@ class _ShellState extends State<Shell> {
         onOpenSearch: () => _openFeatureKey('search'),
         onOpenReader: _openReader,
         onOpenJuz: _openMushaf,
-        onOpenSettings: () => setState(() => _tab = 3),
+        onOpenSettings: () => setState(() => _tab = 4),
       ),
+      const HadithScreen(),
       ExtrasScreen(onOpenFeature: _openFeatureKey),
       SettingsScreen(onOpenFeature: _openFeatureKey),
     ];
@@ -224,7 +225,7 @@ class _ShellState extends State<Shell> {
       // No AppBar anywhere. The tab content sits in a top SafeArea so
       // no page touches the phone's notification bar; the background
       // itself stays edge-to-edge behind the bar.
-      extendBody: true,
+      extendBody: false,
       body: QubaBackground(
         child: SafeArea(
           top: true,
@@ -240,10 +241,10 @@ class _ShellState extends State<Shell> {
   }
 }
 
-/// Solid Golden Arch bottom navigation: four tabs — Home, Quran,
-/// Extras, Settings — in one cream/emerald bar. The selected tab
-/// uses the emerald active fill with a gold border. (Prayer opens
-/// from Home; it has no tab.)
+/// Fixed Golden Arch bottom navigation: Home, Quran, Hadith,
+/// Extras, Settings. The bar is attached to the screen edge (not
+/// floating), so Scaffold reserves its space and page content is
+/// never covered by it.
 class _GoldenNavBar extends StatelessWidget {
   const _GoldenNavBar({required this.tab, required this.onTab});
   final int tab;
@@ -252,6 +253,7 @@ class _GoldenNavBar extends StatelessWidget {
   static const _items = [
     (Icons.home_rounded, 'home'),
     (Icons.menu_book_rounded, 'quran'),
+    (Icons.auto_stories_rounded, 'hadith'),
     (Icons.star_rounded, 'extras'),
     (Icons.settings_rounded, 'settings'),
   ];
@@ -259,25 +261,19 @@ class _GoldenNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-        child: Container(
-          height: 68,
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: p.cardFill,
-            borderRadius: BorderRadius.circular(34),
-            border: Border.all(color: p.cardBorder, width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: p.shadow,
-                blurRadius: 22,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
+    return Container(
+      key: const ValueKey('quba-fixed-bottom-bar'),
+      decoration: BoxDecoration(
+        color: p.cardFill,
+        border: Border(top: BorderSide(color: p.cardBorder, width: 1.2)),
+        boxShadow: [
+          BoxShadow(color: p.shadow, blurRadius: 10, offset: const Offset(0, -3)),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 64,
           child: Row(
             children: [
               for (var i = 0; i < _items.length; i++)
@@ -316,13 +312,13 @@ class _NavItem extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
-          height: 58,
+          height: 60,
           decoration: BoxDecoration(
             color: active ? p.activeFill : Colors.transparent,
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(18),
             border: active
                 ? Border.all(color: p.gold.withValues(alpha: 0.65))
                 : null,
@@ -330,7 +326,7 @@ class _NavItem extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 24, color: color),
+              Icon(icon, size: 23, color: color),
               const SizedBox(height: 2),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -339,7 +335,7 @@ class _NavItem extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12,
                     height: 1.1,
                     fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                     color: color,

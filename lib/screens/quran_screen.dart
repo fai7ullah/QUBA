@@ -377,7 +377,7 @@ class _QuranScreenState extends State<QuranScreen> {
       // NOT primary: see home_screen.dart — each tab owns its scroll
       // state instead of sharing the route's PrimaryScrollController.
       primary: false,
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 120),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
       itemCount: repo.surahs.length,
       separatorBuilder: (_, _) => Divider(
         height: 1,
@@ -457,7 +457,7 @@ class _QuranScreenState extends State<QuranScreen> {
       // NOT primary: see home_screen.dart — each tab owns its scroll
       // state instead of sharing the route's PrimaryScrollController.
       primary: false,
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 120),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
       itemCount: juzList.length,
       separatorBuilder: (_, _) => Divider(
         height: 1,

@@ -20,9 +20,9 @@ const Color _gold = Color(0xFFC9A45C);
 // Header
 // ---------------------------------------------------------------------------
 
-/// "QUBA — Your Islamic Companion" Golden Arch header: a mosque
-/// picture inside a gold arch frame, solid emerald brand bar and a
-/// round solid settings button.
+/// "QUBA — Your Islamic Companion" Golden Arch header: integrated
+/// golden mosque arch artwork across the top, gold QUBA wordmark on
+/// the calm dark side, and small round actions at the top end.
 class QubaHeader extends StatelessWidget {
   const QubaHeader({super.key, required this.onSettings});
   final VoidCallback onSettings;
@@ -30,188 +30,118 @@ class QubaHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
-      child: Container(
-        height: 196,
-        decoration: BoxDecoration(
-          color: p.emeraldDeep,
-          borderRadius: BorderRadius.circular(30),
-          border: Border.all(color: p.gold, width: 1.4),
-          boxShadow: [
-            BoxShadow(
-              color: p.shadow,
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 64),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    CustomPaint(painter: _HeaderArchPainter(p.gold)),
-                    Padding(
-                      padding: const EdgeInsets.all(3),
-                      child: ClipPath(
-                        clipper: _HeaderArchClipper(),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Image.asset(
-                              p.dark
-                                  ? 'assets/images/quba_background_dark.jpg'
-                                  : 'assets/images/quba_background.jpg',
-                              fit: BoxFit.cover,
-                              alignment: Alignment.center,
-                            ),
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    p.gold.withValues(alpha: 0.10),
-                                    p.emeraldDeep.withValues(alpha: 0.18),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+    return SizedBox(
+      key: const ValueKey('quba-golden-arch-header'),
+      height: 238,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'assets/images/golden_arch_header.webp',
+            fit: BoxFit.cover,
+            alignment: Alignment.centerRight,
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [
+                  const Color(0xFF04120D).withValues(alpha: 0.88),
+                  const Color(0xFF04120D).withValues(alpha: 0.55),
+                  Colors.transparent,
+                ],
+                stops: const [0, 0.45, 0.78],
               ),
-              Positioned(
-                top: 12,
-                right: 12,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: onSettings,
-                    child: Ink(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: p.dark ? p.bgSecondary : p.champagne,
-                        border: Border.all(color: p.gold, width: 1.2),
-                      ),
-                      child: Icon(
-                        Icons.settings_rounded,
-                        size: 27,
-                        color: p.dark ? p.activeText : p.emeraldDeep,
-                      ),
+            ),
+          ),
+          Positioned(
+            left: 22,
+            right: 22,
+            top: 34,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'QUBA',
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontFamily: 'serif',
+                            fontSize: 48,
+                            height: 1,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.2,
+                            color: Color(0xFFE3C27A),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          tr('tagline'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            height: 1.25,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              ),
-              Positioned(
-                left: 14,
-                right: 14,
-                bottom: 12,
-                child: Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(
-                        color: p.champagne,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: p.gold, width: 1.2),
-                      ),
-                      child: CustomPaint(
-                        painter: ArchLogoPainter(
-                          outline: p.gold,
-                          dome: p.emeraldDeep,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text(
-                                'QUBA',
-                                style: TextStyle(
-                                  fontFamily: 'serif',
-                                  fontSize: 34,
-                                  height: 1.0,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              Text(
-                                tr('tagline'),
-                                style: TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: p.champagne,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                const SizedBox(width: 12),
+                _HeaderAction(
+                  icon: Icons.settings_rounded,
+                  onTap: onSettings,
+                  palette: p,
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
 
-class _HeaderArchClipper extends CustomClipper<Path> {
+class _HeaderAction extends StatelessWidget {
+  const _HeaderAction({
+    required this.icon,
+    required this.onTap,
+    required this.palette,
+  });
+  final IconData icon;
+  final VoidCallback onTap;
+  final QubaPalette palette;
+
   @override
-  Path getClip(Size size) {
-    final w = size.width;
-    final h = size.height;
-    return Path()
-      ..moveTo(0, h)
-      ..lineTo(0, h * 0.34)
-      ..cubicTo(0, h * 0.10, w * 0.26, h * 0.12, w * 0.5, 0)
-      ..cubicTo(w * 0.74, h * 0.12, w, h * 0.10, w, h * 0.34)
-      ..lineTo(w, h)
-      ..close();
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Ink(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: const Color(0xFF07140F).withValues(alpha: 0.55),
+            border: Border.all(color: palette.gold, width: 1.2),
+          ),
+          child: Icon(icon, size: 22, color: const Color(0xFFE3C27A)),
+        ),
+      ),
+    );
   }
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
-}
-
-class _HeaderArchPainter extends CustomPainter {
-  const _HeaderArchPainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawPath(_HeaderArchClipper().getClip(size), Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(covariant _HeaderArchPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 /// True when the interface language is English.

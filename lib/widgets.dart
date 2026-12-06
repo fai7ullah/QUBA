@@ -99,6 +99,68 @@ class GlassCard extends StatelessWidget {
   }
 }
 
+/// Premium gold-plated medallion icon: a polished gold coin with an
+/// inner ring and a raised glyph. Used for Extras tools and Hadith
+/// categories so feature icons read as rich picture-style badges,
+/// not plain flat glyphs.
+class GoldMedallionIcon extends StatelessWidget {
+  const GoldMedallionIcon({
+    super.key,
+    required this.icon,
+    this.size = 52,
+    this.iconSize = 26,
+  });
+  final IconData icon;
+  final double size;
+  final double iconSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = QubaPalette.of(context);
+    return Container(
+      key: const ValueKey('gold-medallion-icon'),
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const RadialGradient(
+          center: Alignment(-0.35, -0.4),
+          radius: 1.05,
+          colors: [
+            Color(0xFFFFF3C4),
+            Color(0xFFE3C27A),
+            Color(0xFFC9A45C),
+            Color(0xFF8A6D1F),
+          ],
+          stops: [0, 0.38, 0.72, 1],
+        ),
+        border: Border.all(color: const Color(0xFF8A6D1F), width: 1.1),
+        boxShadow: [
+          BoxShadow(color: p.shadow, blurRadius: 10, offset: const Offset(0, 4)),
+          BoxShadow(
+            color: const Color(0xFFC9A45C).withValues(alpha: 0.35),
+            blurRadius: 14,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      child: Container(
+        margin: EdgeInsets.all(size * 0.11),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF0B5F3B), Color(0xFF043D27)],
+          ),
+          border: Border.all(color: const Color(0xFFFFE9A8), width: 1),
+        ),
+        child: Icon(icon, size: iconSize, color: const Color(0xFFFFE9A8)),
+      ),
+    );
+  }
+}
+
 /// Emerald gradient stops for icon painting: bright at the top,
 /// through the palette emerald, into the deep emerald.
 List<Color> glossyGreen(QubaPalette p) => [
@@ -946,7 +1008,7 @@ class PrayerScheduleCard extends StatelessWidget {
   /// When set, the card shows a "Prayer Times  View All →" header.
   final VoidCallback? onViewAll;
 
-  static const double _rowHeight = 58;
+  static const double _rowHeight = 48;
 
   Widget _header(BuildContext context, QubaPalette p) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
@@ -954,17 +1016,18 @@ class PrayerScheduleCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: Row(
         children: [
-          const PrayerMedallion(size: 44),
-          const SizedBox(width: 12),
+          Icon(Icons.calendar_month_rounded, size: 22, color: p.emeraldDeep),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
-              tr('prayer_times'),
+              tr('prayer_times').toUpperCase(),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 21,
-                fontWeight: FontWeight.w600,
-                color: p.emerald,
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.3,
+                color: p.emeraldDeep,
               ),
             ),
           ),
@@ -979,8 +1042,8 @@ class PrayerScheduleCard extends StatelessWidget {
                   Text(
                     tr('view_all'),
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
                       color: p.emerald,
                     ),
                   ),
@@ -1005,9 +1068,8 @@ class PrayerScheduleCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
     return GlassCard(
-      radius: 34,
-      blur: 20,
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+      radius: 18,
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
       child: Column(
         children: [
           if (onViewAll != null) ...[
@@ -1041,87 +1103,104 @@ class PrayerScheduleCard extends StatelessWidget {
     );
   }
 
+  IconData _prayerIcon(String name) => switch (name) {
+    'Fajr' => Icons.wb_twilight_rounded,
+    'Sunrise' => Icons.wb_sunny_rounded,
+    'Dhuhr' => Icons.wb_sunny_rounded,
+    'Asr' => Icons.wb_sunny_rounded,
+    'Maghrib' => Icons.wb_twilight_rounded,
+    'Isha' => Icons.nightlight_round,
+    _ => Icons.schedule_rounded,
+  };
+
   Widget _row(BuildContext context, PrayerEntry e, bool isNext) {
     final p = QubaPalette.of(context);
     final notify = appState.prayerNotify[e.name] ?? false;
-    final textColor = isNext ? p.activeText : p.ink;
-    // On Home (the reference layout) the panel shows only icon, name
-    // and time; the reminder bells live on the full Prayer screen
-    // (this same card without a View All header), so no reminder
-    // control is lost — View All leads straight to them.
+    final now = DateTime.now();
+    final status = isNext
+        ? tr('prayer_upcoming')
+        : e.time.isBefore(now)
+        ? tr('prayer_completed')
+        : '—';
+    final statusColor = isNext ? p.gold : p.muted;
     final showBells = onViewAll == null;
     final row = Row(
       children: [
+        const SizedBox(width: 10),
+        Icon(_prayerIcon(e.name), size: 20, color: isNext ? p.gold : p.emerald),
         const SizedBox(width: 12),
-        PrayerMedallion(prayer: e.name, size: 44),
-        const SizedBox(width: 16),
         Expanded(
           child: Text(
             trPrayer(e.name),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 18,
-              fontWeight: isNext ? FontWeight.w700 : FontWeight.w500,
-              color: textColor,
+              fontSize: 15.5,
+              fontWeight: isNext ? FontWeight.w800 : FontWeight.w500,
+              color: p.ink,
             ),
           ),
         ),
-        if (showBells) ...[
+        if (isNext) ...[
           Container(
-            width: 1,
-            height: 26,
-            color: p.gold.withValues(alpha: 0.22),
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: p.ink, shape: BoxShape.circle),
           ),
-          SizedBox(
-            width: 58,
-            height: 40,
-            child: IconButton(
-              padding: EdgeInsets.zero,
-              icon: NotifyIcon(on: notify, size: 28),
-              tooltip: notify ? tr('reminder_on') : tr('reminder_off'),
-              onPressed: () => onToggle(e.name, !notify),
-            ),
-          ),
+          const SizedBox(width: 10),
         ],
         SizedBox(
-          width: 92,
+          width: 78,
           child: Text(
             PrayerService.formatTime(e.time),
             textAlign: TextAlign.end,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 17.5,
-              fontWeight: isNext ? FontWeight.w700 : FontWeight.w500,
-              color: textColor,
+              fontSize: 14.5,
+              fontWeight: isNext ? FontWeight.w800 : FontWeight.w500,
+              color: p.ink,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 68,
+          child: Text(
+            status,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: isNext ? FontWeight.w700 : FontWeight.w500,
+              color: statusColor,
+            ),
+          ),
+        ),
+        if (showBells) ...[
+          const SizedBox(width: 2),
+          SizedBox(
+            width: 36,
+            height: 36,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              icon: NotifyIcon(on: notify, size: 24),
+              tooltip: notify ? tr('reminder_on') : tr('reminder_off'),
+              onPressed: () => onToggle(e.name, !notify),
+            ),
+          ),
+        ] else
+          const SizedBox(width: 10),
       ],
     );
     return Container(
       height: _rowHeight,
       decoration: isNext
           ? BoxDecoration(
-              gradient: LinearGradient(
-                colors: [p.activeFill, p.activeFill],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-              borderRadius: BorderRadius.circular(_rowHeight / 2),
-              border: Border.all(
-                color: p.gold.withValues(alpha: 0.65),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF2E9E63).withValues(alpha: 0.12),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: p.dark ? p.activeFill : const Color(0xFFF7EBCE),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: p.gold.withValues(alpha: 0.45)),
             )
           : null,
       child: row,

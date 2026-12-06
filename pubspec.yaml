@@ -1,7 +1,7 @@
 name: quba
 description: "QUBA — Quran, prayer times and Athan. Offline-first Islamic companion."
 publish_to: 'none'
-version: 1.0.0+22
+version: 1.0.0+23
 
 environment:
   sdk: ^3.13.7
@@ -49,6 +49,7 @@ flutter:
     - assets/tafsir/jalalayn.json
     - assets/fonts/OFL-ScheherazadeNew.txt
     - assets/images/mosque_arch.webp
+    - assets/images/golden_arch_header.webp
     - assets/images/quba_background.jpg
     - assets/images/quba_background_dark.jpg
     - assets/images/quran_rehal.webp
