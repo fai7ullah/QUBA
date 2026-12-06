@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'app_state.dart';
 import 'i18n.dart';
@@ -9,10 +13,12 @@ import 'theme.dart';
 /// Every screen is built from these solid surfaces so light/dark
 /// stay consistent. Class names keep their old internal names.
 
-/// Full-screen app background (build-30): warm cream body in light
-/// mode and deep emerald/navy in dark mode, with a very light gold
-/// geometric pattern. The mosque picture lives in the Home arch
-/// header, not behind every screen.
+/// Full-screen app background: a soft vertical gradient (ivory in
+/// light mode, emerald-black in dark mode) with two blurred ambient
+/// glows and an extremely faint 8-point-star lattice. Painted once
+/// behind a [RepaintBoundary]. Each background also opens a
+/// [BackdropGroup] so every [GlassCard] on the page shares one
+/// backdrop read (cheap real blur, even with many cards on screen).
 class QubaBackground extends StatelessWidget {
   const QubaBackground({super.key, required this.child});
   final Widget child;
@@ -24,76 +30,272 @@ class QubaBackground extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [p.bgSecondary, p.bg],
-              ),
+          child: RepaintBoundary(
+            child: IgnorePointer(
+              child: CustomPaint(painter: _AmbientBackgroundPainter(p)),
             ),
           ),
         ),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: CustomPaint(
-              painter: GeometricPatternPainter(color: p.pattern, step: 64),
-            ),
-          ),
-        ),
-        child,
+        BackdropGroup(child: child),
       ],
     );
   }
 }
 
+class _AmbientBackgroundPainter extends CustomPainter {
+  _AmbientBackgroundPainter(this.p);
+  final QubaPalette p;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [p.bgTop, p.bg, p.bgBottom],
+          stops: const [0, 0.45, 1],
+        ).createShader(rect),
+    );
+    void glow(Offset c, double r, Color color) {
+      canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [color, color.withValues(alpha: 0)],
+          ).createShader(Rect.fromCircle(center: c, radius: r)),
+      );
+    }
+
+    final w = size.width;
+    final h = size.height;
+    // Gold glow top-end, emerald/mint glow lower-start.
+    glow(Offset(w * 0.92, h * 0.06), w * 0.85, p.glowA);
+    glow(Offset(w * 0.02, h * 0.62), w * 0.9, p.glowB);
+    // Extremely faint geometric lattice.
+    GeometricPatternPainter(color: p.pattern, step: 72).paint(canvas, size);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AmbientBackgroundPainter old) =>
+      old.p.dark != p.dark;
+}
+
+/// Wraps a tappable surface with a subtle press-scale (to 97%) and a
+/// light haptic tick. Used by [GlassCard] and the Home tiles.
+class QubaPressable extends StatefulWidget {
+  const QubaPressable({
+    super.key,
+    required this.child,
+    required this.onTap,
+    this.haptic = true,
+    this.scale = 0.97,
+  });
+  final Widget child;
+  final VoidCallback? onTap;
+  final bool haptic;
+  final double scale;
+
+  @override
+  State<QubaPressable> createState() => _QubaPressableState();
+}
+
+class _QubaPressableState extends State<QubaPressable> {
+  bool _down = false;
+
+  void _set(bool v) {
+    if (_down != v && mounted) setState(() => _down = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.onTap == null) return widget.child;
+    return Listener(
+      onPointerDown: (_) => _set(true),
+      onPointerUp: (_) => _set(false),
+      onPointerCancel: (_) => _set(false),
+      child: AnimatedScale(
+        scale: _down ? widget.scale : 1,
+        duration: QubaMotion.fast,
+        curve: Curves.easeOut,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Light haptic for key taps (navigation, primary actions).
+void qubaHaptic() {
+  HapticFeedback.selectionClick();
+}
+
+/// One-shot staggered entrance: fades in and rises 12px, ~300ms,
+/// delayed by [index] × 60ms. Plays once per widget lifetime.
+class QubaEntrance extends StatefulWidget {
+  const QubaEntrance({super.key, required this.index, required this.child});
+  final int index;
+  final Widget child;
+
+  @override
+  State<QubaEntrance> createState() => _QubaEntranceState();
+}
+
+class _QubaEntranceState extends State<QubaEntrance>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: QubaMotion.medium,
+  );
+  late final Animation<double> _a = CurvedAnimation(
+    parent: _c,
+    curve: Curves.easeOutCubic,
+  );
+  Timer? _delay;
+
+  @override
+  void initState() {
+    super.initState();
+    _delay = Timer(Duration(milliseconds: 60 * widget.index), () {
+      if (mounted) _c.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _a,
+      builder: (context, child) => Opacity(
+        opacity: _a.value,
+        child: Transform.translate(
+          offset: Offset(0, 12 * (1 - _a.value)),
+          child: child,
+        ),
+      ),
+      child: widget.child,
+    );
+  }
+}
+
+/// The QUBA frosted-glass surface, used for every card in the app.
+///
+/// Layers: real backdrop blur (σ≈18, shared via [BackdropGroup]),
+/// a translucent gradient fill, a hairline border (white in light
+/// mode, gold @25% in dark mode), a top-edge specular highlight and a
+/// soft ambient shadow. Tappable cards get a ripple, press-scale and a
+/// light haptic. Pass `blur: 0` for dense list rows.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
-    this.radius = 24,
+    this.padding = const EdgeInsets.all(QubaSpace.lg),
+    this.radius = QubaRadius.lg,
     this.onTap,
-    this.blur = 0,
+    this.blur = 18,
+    this.tint,
+    this.borderColor,
+    this.haptic = true,
   });
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
   final VoidCallback? onTap;
 
-  /// Kept for call-site compatibility; Golden Arch cards are solid
-  /// and never blur the backdrop.
+  /// Backdrop blur sigma; 0 disables the blur (fill stays glassy).
   final double blur;
+
+  /// Optional overlay tint (e.g. a faint emerald wash).
+  final Color? tint;
+  final Color? borderColor;
+  final bool haptic;
 
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
+    final r = BorderRadius.circular(radius);
     final content = Padding(padding: padding, child: child);
-    return Container(
+    Widget surface = DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: [
-          BoxShadow(
-            color: p.shadow,
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Material(
-        color: p.cardFill,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
-          side: BorderSide(color: p.cardBorder, width: 1.2),
+        borderRadius: r,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [p.glassTop, p.glassBottom],
         ),
-        clipBehavior: Clip.antiAlias,
-        child: onTap == null
-            ? content
-            : InkWell(
-                borderRadius: BorderRadius.circular(radius),
-                onTap: onTap,
-                child: content,
-              ),
+      ),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: r,
+          border: Border.all(color: borderColor ?? p.glassBorder, width: 1),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              p.glassHighlight.withValues(alpha: p.dark ? 0.10 : 0.35),
+              p.glassHighlight.withValues(alpha: 0),
+            ],
+            stops: const [0, 0.28],
+          ),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: onTap == null
+              ? content
+              : InkWell(
+                  borderRadius: r,
+                  splashColor: p.gold.withValues(alpha: 0.12),
+                  highlightColor: p.gold.withValues(alpha: 0.06),
+                  onTap: () {
+                    if (haptic) qubaHaptic();
+                    onTap!();
+                  },
+                  child: content,
+                ),
+        ),
+      ),
+    );
+    if (tint != null) {
+      surface = DecoratedBox(
+        decoration: BoxDecoration(borderRadius: r, color: tint),
+        child: surface,
+      );
+    }
+    final clipped = ClipRRect(
+      borderRadius: r,
+      child: blur > 0
+          ? BackdropFilter.grouped(
+              filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+              child: surface,
+            )
+          : surface,
+    );
+    return QubaPressable(
+      onTap: onTap,
+      haptic: false,
+      scale: 0.985,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: r,
+          boxShadow: [
+            BoxShadow(
+              color: p.shadow,
+              blurRadius: p.dark ? 28 : 24,
+              spreadRadius: -4,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: clipped,
       ),
     );
   }
@@ -117,46 +319,30 @@ class GoldMedallionIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
+    // v1.1: a crisp vector medallion — thin gold ring, soft tinted
+    // centre and a line glyph — instead of the glossy gold coin.
     return Container(
       key: const ValueKey('gold-medallion-icon'),
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: const RadialGradient(
-          center: Alignment(-0.35, -0.4),
-          radius: 1.05,
-          colors: [
-            Color(0xFFFFF3C4),
-            Color(0xFFE3C27A),
-            Color(0xFFC9A45C),
-            Color(0xFF8A6D1F),
-          ],
-          stops: [0, 0.38, 0.72, 1],
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: p.dark
+              ? [
+                  p.gold.withValues(alpha: 0.18),
+                  p.gold.withValues(alpha: 0.06),
+                ]
+              : [QubaColors.mintActive, const Color(0xFFF4EBDB)],
         ),
-        border: Border.all(color: const Color(0xFF8A6D1F), width: 1.1),
-        boxShadow: [
-          BoxShadow(color: p.shadow, blurRadius: 10, offset: const Offset(0, 4)),
-          BoxShadow(
-            color: const Color(0xFFC9A45C).withValues(alpha: 0.35),
-            blurRadius: 14,
-            spreadRadius: 1,
-          ),
-        ],
-      ),
-      child: Container(
-        margin: EdgeInsets.all(size * 0.11),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF0B5F3B), Color(0xFF043D27)],
-          ),
-          border: Border.all(color: const Color(0xFFFFE9A8), width: 1),
+        border: Border.all(
+          color: p.gold.withValues(alpha: p.dark ? 0.55 : 0.6),
+          width: 1,
         ),
-        child: Icon(icon, size: iconSize, color: const Color(0xFFFFE9A8)),
       ),
+      child: Icon(icon, size: iconSize * 0.92, color: p.accent),
     );
   }
 }
@@ -223,12 +409,13 @@ class GlassBubble extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(height / 2),
-        color: p.dark ? p.bgSecondary : p.activeFill,
-        border: Border.all(color: p.gold.withValues(alpha: 0.65), width: 1.2),
+        color: p.dark ? p.gold.withValues(alpha: 0.10) : p.activeFill,
+        border: Border.all(color: p.gold.withValues(alpha: 0.5), width: 1),
         boxShadow: [
           BoxShadow(
             color: p.shadow,
             blurRadius: 10,
+            spreadRadius: -2,
             offset: const Offset(0, 3),
           ),
           if (glow)
@@ -354,9 +541,11 @@ class GlassSegmentedControl<T> extends StatelessWidget {
         height: 46,
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          color: p.bgSecondary,
+          color: p.dark
+              ? Colors.white.withValues(alpha: 0.05)
+              : Colors.white.withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(23),
-          border: Border.all(color: p.cardBorder, width: 1.1),
+          border: Border.all(color: p.cardBorder, width: 1),
         ),
         child: Row(
           children: [
@@ -776,10 +965,10 @@ class SectionLabel extends StatelessWidget {
       text.toUpperCase(),
       textAlign: align,
       style: TextStyle(
-        fontSize: 12.5,
+        fontSize: 12,
         fontWeight: FontWeight.w700,
-        letterSpacing: 2.6,
-        color: p.dark ? p.activeText : p.emerald,
+        letterSpacing: 1.8,
+        color: p.dark ? p.gold : p.emerald,
       ),
     );
   }
@@ -881,31 +1070,41 @@ class TitleRow extends StatelessWidget {
     return Row(
       children: [
         GlassCard(
-          radius: 20,
-          padding: const EdgeInsets.all(8),
+          radius: 21,
+          padding: const EdgeInsets.all(11),
           onTap: () => Navigator.of(context).maybePop(),
           child: Icon(
             Icons.arrow_back_ios_new_rounded,
             size: 18,
-            color: p.emerald,
+            color: p.accent,
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: QubaSpace.md),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 22,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
                   color: p.ink,
                 ),
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: 2),
-                Text(subtitle!, style: TextStyle(fontSize: 13, color: p.muted)),
+                Text(
+                  subtitle!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: p.muted),
+                ),
               ],
             ],
           ),
@@ -1198,7 +1397,7 @@ class PrayerScheduleCard extends StatelessWidget {
       height: _rowHeight,
       decoration: isNext
           ? BoxDecoration(
-              color: p.dark ? p.activeFill : const Color(0xFFF7EBCE),
+              color: p.dark ? p.activeFill : const Color(0xFFF5EAD2),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: p.gold.withValues(alpha: 0.45)),
             )

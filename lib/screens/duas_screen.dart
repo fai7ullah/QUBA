@@ -52,7 +52,7 @@ class DuasScreen extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
-                            Icon(category.icon, size: 27, color: p.ink),
+                            Icon(category.icon, size: 24, color: p.accent),
                             const SizedBox(width: 20),
                             Expanded(
                               child: Text(
@@ -86,55 +86,22 @@ class DuasScreen extends StatelessWidget {
   }
 }
 
-/// Emerald top bar with back arrow and centered title, as in the
-/// reference.
+/// Top bar with a glass back button and the title — the same header
+/// style every sub-screen uses ([TitleRow]).
 class _DuasTopBar extends StatelessWidget {
   const _DuasTopBar({required this.title});
   final String title;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF0E7A46), Color(0xFF075B43)],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        QubaSpace.page,
+        QubaSpace.md,
+        QubaSpace.page,
+        QubaSpace.sm,
       ),
-      child: SizedBox(
-        height: 56,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: IconButton(
-                icon: const Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  size: 20,
-                  color: Colors.white,
-                ),
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 56),
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      child: TitleRow(title: title),
     );
   }
 }

@@ -69,7 +69,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w700,
-                  color: p.emerald,
+                  color: p.accent,
                 ),
               ),
             ],
@@ -126,7 +126,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
               Icon(
                 prayed ? Icons.check_circle_rounded : Icons.circle_outlined,
                 size: 26,
-                color: prayed ? p.emerald : p.muted,
+                color: prayed ? p.accent : p.muted,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -153,7 +153,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: p.emerald,
+                    color: p.accent,
                   ),
                 ),
               ],
@@ -176,7 +176,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w800,
-              color: count > 0 ? p.emerald : p.muted,
+              color: count > 0 ? p.accent : p.muted,
             ),
           ),
           const SizedBox(height: 4),
@@ -187,7 +187,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
               borderRadius: BorderRadius.circular(4),
               color: count == 0
                   ? p.cardBorder
-                  : p.emerald.withValues(alpha: 0.35 + 0.13 * count),
+                  : p.accent.withValues(alpha: 0.35 + 0.13 * count),
             ),
           ),
           const SizedBox(height: 4),
@@ -196,7 +196,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
-              color: isToday ? p.emerald : p.muted,
+              color: isToday ? p.accent : p.muted,
             ),
           ),
         ],
@@ -220,39 +220,18 @@ class _PrayerScreenState extends State<PrayerScreen> {
           // NOT primary: each screen owns its scroll state instead of
           // sharing the route's single PrimaryScrollController.
           primary: false,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            QubaSpace.page,
+            QubaSpace.md,
+            QubaSpace.page,
+            120,
+          ),
           children: [
             // Back row when pushed from Home (absent when this screen
             // is pumped standalone in tests).
             if (Navigator.of(context).canPop()) ...[
-              Row(
-                children: [
-                  GlassCard(
-                    radius: 20,
-                    padding: const EdgeInsets.all(8),
-                    onTap: () => Navigator.of(context).maybePop(),
-                    child: Icon(
-                      Icons.arrow_back_rounded,
-                      size: 18,
-                      color: p.emerald,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      tr('prayer_times'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: p.ink,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
+              TitleRow(title: tr('prayer_times')),
+              const SizedBox(height: QubaSpace.lg),
             ],
             Row(
               children: [
@@ -263,7 +242,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   child: Icon(
                     Icons.arrow_back_ios_new_rounded,
                     size: 18,
-                    color: p.emerald,
+                    color: p.accent,
                   ),
                 ),
                 Expanded(
@@ -296,7 +275,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
                   child: Icon(
                     Icons.arrow_forward_ios_rounded,
                     size: 18,
-                    color: p.emerald,
+                    color: p.accent,
                   ),
                 ),
               ],
@@ -305,7 +284,7 @@ class _PrayerScreenState extends State<PrayerScreen> {
               Center(
                 child: TextButton(
                   onPressed: () => setState(() => _dayOffset = 0),
-                  child: Text(tr('today'), style: TextStyle(color: p.emerald)),
+                  child: Text(tr('today'), style: TextStyle(color: p.accent)),
                 ),
               ),
             const SizedBox(height: 12),

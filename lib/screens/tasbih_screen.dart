@@ -117,7 +117,12 @@ class _TasbihScreenState extends State<TasbihScreen> {
               final phrase = _phrases[_selected];
 
               return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                QubaSpace.page,
+                QubaSpace.md,
+                QubaSpace.page,
+                QubaSpace.xxl,
+              ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -152,7 +157,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
                               strokeWidth: 10,
                               backgroundColor: p.cardBorder,
                               valueColor: AlwaysStoppedAnimation<Color>(
-                                reached ? p.gold : p.emerald,
+                                reached ? p.gold : p.accent,
                               ),
                             ),
                           ),
@@ -200,7 +205,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
                                     style: TextStyle(
                                       fontSize: 46,
                                       fontWeight: FontWeight.w800,
-                                      color: p.emerald,
+                                      color: p.accent,
                                     ),
                                   ),
                                   Text(
@@ -266,7 +271,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
                             ListTile(
                               leading: Icon(
                                 Icons.fingerprint_rounded,
-                                color: i == _selected ? p.emerald : p.gold,
+                                color: i == _selected ? p.accent : p.gold,
                               ),
                               title: Text(
                                 _phrases[i].$3,
@@ -288,7 +293,7 @@ class _TasbihScreenState extends State<TasbihScreen> {
                                 style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w800,
-                                  color: p.emerald,
+                                  color: p.accent,
                                 ),
                               ),
                               onTap: () => _selectPhrase(i),

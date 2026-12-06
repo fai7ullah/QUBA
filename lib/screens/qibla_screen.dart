@@ -99,7 +99,12 @@ class _QiblaScreenState extends State<QiblaScreen> {
           child: AnimatedBuilder(
             animation: appState,
             builder: (context, _) => SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                QubaSpace.page,
+                QubaSpace.md,
+                QubaSpace.page,
+                QubaSpace.xxl,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -107,7 +112,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
                     title: tr('qibla'),
                     subtitle: trLocation(appState.locationName),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: QubaSpace.xl),
                   // Compass dial: rotates with the heading so the gold
                   // Kaaba marker sits at the top when facing Qibla.
                   Center(
@@ -155,7 +160,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
                         children: [
                           Icon(
                             Icons.check_circle_rounded,
-                            color: p.emerald,
+                            color: p.accent,
                             size: 26,
                           ),
                           const SizedBox(width: 12),
@@ -165,7 +170,7 @@ class _QiblaScreenState extends State<QiblaScreen> {
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w800,
-                                color: p.emerald,
+                                color: p.accent,
                               ),
                             ),
                           ),

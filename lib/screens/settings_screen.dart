@@ -72,8 +72,25 @@ class SettingsScreen extends StatelessWidget {
         // across the IndexedStack (2026-11-21: this list scrolled down
         // and would not scroll back up on the owner's phone).
         primary: false,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          QubaSpace.page,
+          QubaSpace.md,
+          QubaSpace.page,
+          QubaSpace.xxl,
+        ),
         children: [
+          Text(
+            tr('settings'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 22,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
+              color: p.ink,
+            ),
+          ),
           _section(context, tr('appearance')),
           GlassCard(
             child: Column(
@@ -87,7 +104,7 @@ class SettingsScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.brightness_6_rounded, color: p.emerald),
+                        Icon(Icons.brightness_6_rounded, color: p.accent),
                         const SizedBox(width: 12),
                         Text(
                           tr('theme'),
@@ -133,7 +150,7 @@ class SettingsScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.menu_book_rounded, color: p.emerald),
+                        Icon(Icons.menu_book_rounded, color: p.accent),
                         const SizedBox(width: 12),
                         Text(
                           tr('mushaf_style'),
@@ -158,7 +175,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     if (!QuranRepository.instance.indopakAvailable)
                       Padding(
-                        padding: const EdgeInsets.only(top: 6, left: 4),
+                        padding: const EdgeInsetsDirectional.only(top: 6, start: 4),
                         child: Text(
                           tr('indopak_unavailable'),
                           style: TextStyle(fontSize: 12, color: p.muted),
@@ -169,7 +186,7 @@ class SettingsScreen extends StatelessWidget {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Icon(Icons.language_rounded, color: p.emerald),
+                    Icon(Icons.language_rounded, color: p.accent),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -203,7 +220,7 @@ class SettingsScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Icon(Icons.text_fields_rounded, color: p.emerald),
+                    Icon(Icons.text_fields_rounded, color: p.accent),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -244,7 +261,7 @@ class SettingsScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.record_voice_over_rounded, color: p.emerald),
+                        Icon(Icons.record_voice_over_rounded, color: p.accent),
                         const SizedBox(width: 12),
                         Text(
                           tr('reciter'),
@@ -280,7 +297,7 @@ class SettingsScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.translate_rounded, color: p.emerald),
+                        Icon(Icons.translate_rounded, color: p.accent),
                         const SizedBox(width: 12),
                         Text(
                           tr('translation'),
@@ -315,7 +332,7 @@ class SettingsScreen extends StatelessWidget {
                   appState.translationId,
                 ))
                   Padding(
-                    padding: const EdgeInsets.only(top: 4, left: 4),
+                    padding: const EdgeInsetsDirectional.only(top: 4, start: 4),
                     child: Text(
                       tr('translation_unavailable'),
                       style: TextStyle(fontSize: 12, color: p.muted),
@@ -333,7 +350,7 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.location_on_rounded, color: p.emerald),
+                    Icon(Icons.location_on_rounded, color: p.accent),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -464,7 +481,7 @@ class SettingsScreen extends StatelessWidget {
                   (Icons.search_rounded, tr('search_quran'), 'search'),
                 ])
                   ListTile(
-                    leading: Icon(f.$1, color: p.emerald),
+                    leading: Icon(f.$1, color: p.accent),
                     title: Text(f.$2),
                     trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
                     onTap: () => onOpenFeature(f.$3),
@@ -703,7 +720,7 @@ class _NotificationStatusCardState extends State<_NotificationStatusCard> {
                   Icon(
                     Icons.event_available_rounded,
                     size: 20,
-                    color: p.emerald,
+                    color: p.accent,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -799,7 +816,7 @@ class _NotificationStatusCardState extends State<_NotificationStatusCard> {
     final p = QubaPalette.of(context);
     return Row(
       children: [
-        Icon(icon, size: 20, color: p.emerald),
+        Icon(icon, size: 20, color: p.accent),
         const SizedBox(width: 12),
         Expanded(
           child: Text(
@@ -822,7 +839,7 @@ class _NotificationStatusCardState extends State<_NotificationStatusCard> {
               Icon(
                 granted ? Icons.check_circle_rounded : Icons.cancel_rounded,
                 size: 18,
-                color: granted ? p.emerald : Colors.red.shade700,
+                color: granted ? p.accent : Colors.red.shade700,
               ),
               const SizedBox(width: 5),
               Text(
@@ -830,7 +847,7 @@ class _NotificationStatusCardState extends State<_NotificationStatusCard> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: granted ? p.emerald : Colors.red.shade700,
+                  color: granted ? p.accent : Colors.red.shade700,
                 ),
               ),
             ],

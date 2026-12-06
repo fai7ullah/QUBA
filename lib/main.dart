@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -221,71 +223,106 @@ class _ShellState extends State<Shell> {
       ExtrasScreen(onOpenFeature: _openFeatureKey),
       SettingsScreen(onOpenFeature: _openFeatureKey),
     ];
-    return Scaffold(
-      // No AppBar anywhere. The tab content sits in a top SafeArea so
-      // no page touches the phone's notification bar; the background
-      // itself stays edge-to-edge behind the bar.
-      extendBody: false,
-      body: QubaBackground(
-        child: SafeArea(
+    // The ambient background wraps the whole Scaffold so the floating
+    // glass nav bar sits on the same gradient as the page (no seam).
+    // No AppBar anywhere; tab content sits in a top SafeArea so no page
+    // touches the phone's notification bar.
+    return QubaBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBody: false,
+        body: SafeArea(
           top: true,
           bottom: false,
           child: IndexedStack(index: _tab, children: pages),
         ),
-      ),
-      bottomNavigationBar: _GoldenNavBar(
-        tab: _tab,
-        onTab: (t) => setState(() => _tab = t),
+        bottomNavigationBar: _GoldenNavBar(
+          tab: _tab,
+          onTab: (t) => setState(() => _tab = t),
+        ),
       ),
     );
   }
 }
 
-/// Fixed Golden Arch bottom navigation: Home, Quran, Hadith,
-/// Extras, Settings. The bar is attached to the screen edge (not
-/// floating), so Scaffold reserves its space and page content is
-/// never covered by it.
+/// Floating liquid-glass bottom navigation: Home, Quran, Hadith,
+/// Extras, Settings. It sits in the Scaffold's bottom slot (so page
+/// content is never covered) but is drawn as an inset glass capsule
+/// with real backdrop blur, a hairline border and a soft shadow.
 class _GoldenNavBar extends StatelessWidget {
   const _GoldenNavBar({required this.tab, required this.onTab});
   final int tab;
   final ValueChanged<int> onTab;
 
   static const _items = [
-    (Icons.home_rounded, 'home'),
-    (Icons.menu_book_rounded, 'quran'),
-    (Icons.auto_stories_rounded, 'hadith'),
-    (Icons.star_rounded, 'extras'),
-    (Icons.settings_rounded, 'settings'),
+    (Icons.home_outlined, Icons.home_rounded, 'home'),
+    (Icons.menu_book_outlined, Icons.menu_book_rounded, 'quran'),
+    (Icons.auto_stories_outlined, Icons.auto_stories_rounded, 'hadith'),
+    (Icons.grid_view_outlined, Icons.grid_view_rounded, 'extras'),
+    (Icons.settings_outlined, Icons.settings_rounded, 'settings'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
+    final r = BorderRadius.circular(30);
     return Container(
       key: const ValueKey('quba-fixed-bottom-bar'),
-      decoration: BoxDecoration(
-        color: p.cardFill,
-        border: Border(top: BorderSide(color: p.cardBorder, width: 1.2)),
-        boxShadow: [
-          BoxShadow(color: p.shadow, blurRadius: 10, offset: const Offset(0, -3)),
-        ],
-      ),
+      color: Colors.transparent,
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            children: [
-              for (var i = 0; i < _items.length; i++)
-                Expanded(
-                  child: _NavItem(
-                    icon: _items[i].$1,
-                    label: tr(_items[i].$2),
-                    active: i == tab,
-                    onTap: () => onTab(i),
+        minimum: const EdgeInsets.only(bottom: 10),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 0),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: r,
+              boxShadow: [
+                BoxShadow(
+                  color: p.shadow,
+                  blurRadius: 24,
+                  spreadRadius: -4,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: r,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                child: Container(
+                  height: 64,
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    borderRadius: r,
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: p.dark
+                          ? const [Color(0xD9123629), Color(0xE60A2219)]
+                          : const [Color(0xE6FFFFFF), Color(0xD9FFFBF4)],
+                    ),
+                    border: Border.all(color: p.glassBorder, width: 1),
+                  ),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < _items.length; i++)
+                        Expanded(
+                          child: _NavItem(
+                            icon: i == tab ? _items[i].$2 : _items[i].$1,
+                            label: tr(_items[i].$3),
+                            active: i == tab,
+                            onTap: () {
+                              if (i != tab) qubaHaptic();
+                              onTab(i);
+                            },
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-            ],
+              ),
+            ),
           ),
         ),
       ),
@@ -309,40 +346,47 @@ class _NavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
     final color = active ? p.activeText : p.muted;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Container(
-          height: 60,
-          decoration: BoxDecoration(
-            color: active ? p.activeFill : Colors.transparent,
-            borderRadius: BorderRadius.circular(18),
-            border: active
-                ? Border.all(color: p.gold.withValues(alpha: 0.65))
-                : null,
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 23, color: color),
-              const SizedBox(height: 2),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.1,
-                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                    color: color,
+    return Semantics(
+      selected: active,
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: QubaMotion.medium,
+            curve: QubaMotion.curve,
+            decoration: BoxDecoration(
+              color: active ? p.activeFill : Colors.transparent,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: active
+                    ? p.gold.withValues(alpha: p.dark ? 0.45 : 0.35)
+                    : Colors.transparent,
+              ),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 22, color: color),
+                const SizedBox(height: 2),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.1,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      color: color,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

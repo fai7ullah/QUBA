@@ -407,8 +407,8 @@ class _QuranScreenState extends State<QuranScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: p.emerald,
+                            fontWeight: FontWeight.w600,
+                            color: p.ink,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -416,15 +416,15 @@ class _QuranScreenState extends State<QuranScreen> {
                           "${tr('surah_meaning_${s.number}')} (${s.ayahCount})",
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 14, color: p.ink),
+                          style: TextStyle(fontSize: 13.5, color: p.muted),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.play_arrow_rounded),
-                    iconSize: 32,
-                    color: p.emerald,
+                    iconSize: 30,
+                    color: p.accent,
                     tooltip: trf('play_surah', {'name': s.nameEnglish}),
                     onPressed: () => _playSurah(s),
                   ),
@@ -434,8 +434,8 @@ class _QuranScreenState extends State<QuranScreen> {
                           ? Icons.bookmark_rounded
                           : Icons.bookmark_border_rounded,
                     ),
-                    iconSize: 26,
-                    color: p.emerald,
+                    iconSize: 24,
+                    color: p.accent,
                     tooltip: bookmarked
                         ? tr('remove_bookmark')
                         : tr('bookmark'),
@@ -490,8 +490,8 @@ class _QuranScreenState extends State<QuranScreen> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: p.emerald,
+                            fontWeight: FontWeight.w600,
+                            color: p.ink,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -499,7 +499,7 @@ class _QuranScreenState extends State<QuranScreen> {
                           range,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13.5, color: p.ink),
+                          style: TextStyle(fontSize: 13.5, color: p.muted),
                         ),
                       ],
                     ),
@@ -510,8 +510,8 @@ class _QuranScreenState extends State<QuranScreen> {
                           ? Icons.bookmark_rounded
                           : Icons.bookmark_border_rounded,
                     ),
-                    iconSize: 26,
-                    color: p.emerald,
+                    iconSize: 24,
+                    color: p.accent,
                     tooltip: bookmarked
                         ? tr('remove_bookmark')
                         : tr('bookmark'),
