@@ -10,8 +10,8 @@ import 'package:quba/prayer_service.dart';
 import 'package:quba/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Reference-layout checks for the 2026-11-28 liquid-glass Home
-/// (Umar's screenshot): header capsule + settings button, Next
+/// Reference-layout checks for the Golden Arch Home: arch picture
+/// header + settings button, Next
 /// Prayer ring, six aligned prayer rows with right-aligned times,
 /// Continue Reading progress, and the four-tab floating nav.
 void main() {
@@ -99,7 +99,7 @@ void main() {
     final pct = ((bar.value ?? 0) * 100).round();
     expect(find.text('$pct%'), findsOneWidget);
 
-    // Four-tab floating nav, fixed at the bottom.
+    // Four-tab nav, fixed at the bottom.
     for (final label in ['Home', 'Quran', 'Extras', 'Settings']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }

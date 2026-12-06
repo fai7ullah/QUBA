@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -15,177 +14,204 @@ import 'theme.dart';
 /// request — the background is plain now. Only the logo mark and the
 /// functional prayer medallions remain.
 
-const Color _gold = Color(0xFF2E7CC4);
+const Color _gold = Color(0xFFC9A45C);
 
 // ---------------------------------------------------------------------------
 // Header
 // ---------------------------------------------------------------------------
 
-/// "QUBA — Your Islamic Companion" header, as in the reference: a wide
-/// frosted-glass pill (logo tile, thin divider, wordmark + tagline) and a
-/// round glass settings button beside it.
+/// "QUBA — Your Islamic Companion" Golden Arch header: a mosque
+/// picture inside a gold arch frame, solid emerald brand bar and a
+/// round solid settings button.
 class QubaHeader extends StatelessWidget {
   const QubaHeader({super.key, required this.onSettings});
   final VoidCallback onSettings;
 
-  static const double _pill = 80;
-
-  static BoxDecoration _glass(
-    QubaPalette p, {
-    bool circle = false,
-    double radius = 38,
-  }) => BoxDecoration(
-    shape: circle ? BoxShape.circle : BoxShape.rectangle,
-    borderRadius: circle ? null : BorderRadius.circular(radius),
-    // Translucent layered glass over the backdrop blur: white/mint
-    // gradient, fine bright border, soft green ambient shadow.
-    gradient: LinearGradient(
-      colors: p.dark
-          ? [const Color(0xA60B2E5E), const Color(0x8C06265C)]
-          : [
-              Colors.white.withValues(alpha: 0.46),
-              const Color(0xFFDFF3E7).withValues(alpha: 0.34),
-            ],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    ),
-    border: Border.all(
-      color: p.dark
-          ? Colors.white.withValues(alpha: 0.28)
-          : Colors.white.withValues(alpha: 0.85),
-      width: 1.2,
-    ),
-    boxShadow: [
-      BoxShadow(
-        color: p.dark
-            ? p.shadow
-            : const Color(0xFF0B3D91).withValues(alpha: 0.12),
-        blurRadius: 35,
-        offset: const Offset(0, 12),
-      ),
-    ],
-  );
-
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
-    final ink = p.dark ? p.ink : p.emerald;
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 16),
-      child: SizedBox(
-        height: _pill,
-        child: Row(
-          children: [
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(38),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                  child: Container(
-                    decoration: _glass(p),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 58,
-                          height: 58,
-                          padding: const EdgeInsets.all(9),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(20),
-                            gradient: LinearGradient(
-                              colors: [
-                                Colors.white.withValues(alpha: 0.9),
-                                const Color(0xFFD7EFE0),
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
+      child: Container(
+        height: 196,
+        decoration: BoxDecoration(
+          color: p.emeraldDeep,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: p.gold, width: 1.4),
+          boxShadow: [
+            BoxShadow(
+              color: p.shadow,
+              blurRadius: 22,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(28),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 64),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CustomPaint(painter: _HeaderArchPainter(p.gold)),
+                    Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: ClipPath(
+                        clipper: _HeaderArchClipper(),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Image.asset(
+                              p.dark
+                                  ? 'assets/images/quba_background_dark.jpg'
+                                  : 'assets/images/quba_background.jpg',
+                              fit: BoxFit.cover,
+                              alignment: Alignment.center,
                             ),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.9),
-                            ),
-                          ),
-                          child: CustomPaint(
-                            painter: ArchLogoPainter(
-                              outline: p.dark ? p.emerald : p.emeraldDeep,
-                              dome: p.emerald,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Container(
-                          width: 1.5,
-                          height: 46,
-                          color: p.emerald.withValues(alpha: 0.6),
-                        ),
-                        const SizedBox(width: 14),
-                        // The brand is always laid out left-to-right.
-                        Expanded(
-                          child: Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'QUBA',
-                                    style: TextStyle(
-                                      fontFamily: 'serif',
-                                      fontSize: 40,
-                                      height: 1.0,
-                                      fontWeight: FontWeight.w800,
-                                      color: ink,
-                                    ),
-                                  ),
-                                  Text(
-                                    tr('tagline'),
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w500,
-                                      color: p.dark ? p.muted : p.emerald,
-                                    ),
-                                  ),
-                                ],
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    p.gold.withValues(alpha: 0.10),
+                                    p.emeraldDeep.withValues(alpha: 0.18),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            ClipOval(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              Positioned(
+                top: 12,
+                right: 12,
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: onSettings,
                     child: Ink(
-                      width: 72,
-                      height: 72,
-                      decoration: _glass(p, circle: true),
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: p.dark ? p.bgSecondary : p.champagne,
+                        border: Border.all(color: p.gold, width: 1.2),
+                      ),
                       child: Icon(
                         Icons.settings_rounded,
-                        size: 32,
-                        color: p.dark ? p.activeText : p.emerald,
+                        size: 27,
+                        color: p.dark ? p.activeText : p.emeraldDeep,
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
+              Positioned(
+                left: 14,
+                right: 14,
+                bottom: 12,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: p.champagne,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: p.gold, width: 1.2),
+                      ),
+                      child: CustomPaint(
+                        painter: ArchLogoPainter(
+                          outline: p.gold,
+                          dome: p.emeraldDeep,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Text(
+                                'QUBA',
+                                style: TextStyle(
+                                  fontFamily: 'serif',
+                                  fontSize: 34,
+                                  height: 1.0,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              Text(
+                                tr('tagline'),
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.champagne,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _HeaderArchClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final w = size.width;
+    final h = size.height;
+    return Path()
+      ..moveTo(0, h)
+      ..lineTo(0, h * 0.34)
+      ..cubicTo(0, h * 0.10, w * 0.26, h * 0.12, w * 0.5, 0)
+      ..cubicTo(w * 0.74, h * 0.12, w, h * 0.10, w, h * 0.34)
+      ..lineTo(w, h)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _HeaderArchPainter extends CustomPainter {
+  const _HeaderArchPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(_HeaderArchClipper().getClip(size), Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _HeaderArchPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 /// True when the interface language is English.

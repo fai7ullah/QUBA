@@ -18,8 +18,8 @@ class ShareCard {
   static const double width = 1080;
   static const double height = 1350;
 
-  static const Color _gold = Color(0xFF2E7CC4);
-  static const Color _emerald = Color(0xFF7FC4FF);
+  static const Color _gold = Color(0xFFC9A45C);
+  static const Color _emerald = Color(0xFF2E9E63);
   static const Color _ink = Color(0xFF252B26);
   static const Color _muted = Color(0xFF5E625A);
 

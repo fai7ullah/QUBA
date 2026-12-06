@@ -60,37 +60,26 @@ That decides the rule for every translation bundled here:
 - Verified: exactly 114 surahs, exactly 6,236 ayahs, per-surah counts
   match the Uthmani bundle with 0 mismatches, 0 empty texts.
 
-### Hadith — the six books (Arabic only)
-- Source: fawazahmed0/hadith-api (branch `1`), Arabic editions
-  `ara-{bukhari,muslim,abudawud,tirmidhi,nasai,ibnmajah}` —
-  https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-<book>.min.json
-  Chapter ranges for placing unreferenced hadiths came from the same
-  repo's `info.json` (`section_details`).
-- Repo licence: The Unlicense (public domain dedication) — covers the
-  repo author's work. The classical Arabic matn is public domain
-  (authors died 9th–10th century CE).
-- Files: `assets/hadith/{bukhari,muslim,abudawud,tirmidhi,nasai,ibnmajah}.json`
-  — 34,153 hadiths total (bukhari 7,580; muslim 7,360; abudawud 5,272;
-  tirmidhi 3,924; nasai 5,679; ibnmajah 4,338). Every shipped Arabic
-  text is byte-identical to the source (checked on ALL entries).
-- **English translations NOT shipped** (see "Not shipped" below):
-  every hadith has `"en": null` and the app shows an "Arabic only"
-  note. The English display/search code exists and is tested — dormant
-  until a licensed translation ships.
-- **379 entries dropped**: the upstream source has entries with empty
-  `""` text (bukhari 9, muslim 203, abudawud 2, tirmidhi 74, nasai 86,
-  ibnmajah 5); they cannot ship as empty hadith. The gaps are upstream
-  defects (confirmed in the source's per-hadith endpoints too), not
-  conversion losses — full list in `build-outputs/DATA-REPORT.md`.
-  Notably Muslim's Introduction (1–92) is almost entirely missing
-  upstream (only 3, 4, 15 survive) and Nasai is missing an 82-hadith
-  consecutive block (3857–3938).
-- Chapter titles: `title_en` from the source's section names (short
-  descriptive titles, e.g. "Revelation", "Belief"); `title_ar` is `""`
-  throughout — the source provides no Arabic chapter titles.
-- Grades: from the source, preferring Al-Albani where present
-  (e.g. "Sahih (Al-Albani)"); null throughout for Bukhari/Muslim (the
-  Sahihain carry no grades in the source).
+### Hadith — HadeethEnc translated hadith
+- Source: HadeethEnc.com, Encyclopedia of Translated Prophetic
+  Hadiths, API v1 — https://hadeethenc.com/api/v1 (retrieved
+  2026-12-06). QUBA bundles the Arabic hadith text and HadeethEnc
+  translations offline; the six-book Arabic-only Hadith section was
+  removed in build-30.
+- Files: `assets/hadeethenc/meta.json` and
+  `assets/hadeethenc/lang/<code>.json.gz` — 72 language options,
+  493 categories, 3,574 Arabic hadiths, and
+  67,045 translated hadith records.
+- Terms recorded from HadeethEnc: preserve the translated text
+  integrity, credit HadeethEnc.com, do not display inappropriate
+  ads beside the content, offline storage in apps is allowed, and
+  translations remain free to access. QUBA shows the HadeethEnc
+  credit and the bundled version ("API v1 retrieved 2026-12-06")
+  in the Hadith section and does not paywall the translations.
+  25 translations listed by the API returned 404 on detail fetch
+  and are treated as unavailable in QUBA.
+- Not used for Hadith translations: fawazahmed0/hadith-api English
+  editions, sunnah.com English text, or Sahih International.
 
 ### Adhan notification sound (CC0)
 - File: `android/app/src/main/res/raw/athan_adhan.mp3` — 2,465,167
@@ -173,23 +162,25 @@ on disk on every run, plus spot-checks (1:1, 2:255) and the
   `test/translation_test.dart` on every run.
 - Jalalayn: same checks, **0 mismatches**, **0 empty texts**.
   Re-checked by `test/tafsir_test.dart`.
-- Hadith: every shipped Arabic text byte-identical to the source;
-  `total` equals the entry count per file; entries in ascending number
-  order within each chapter. Re-checked by `test/hadith_test.dart`.
+- Hadith: HadeethEnc meta counts agree with the bundled language
+  files; every Arabic hadith has non-empty title and text; the
+  six-book assets are absent from pubspec and disk. Re-checked by
+  `test/hadith_test.dart`.
 - Adhan: ffprobe duration/bitrate/size + full ffmpeg decode + volume
   and silence analysis (no silence gap ≥ 2 s; continuous voice).
 
 ## Not shipped (phase 2 additions)
 
-### Hadith — English translations (all six books)
-- SKIPPED (Arabic-only shipped). The English editions are the
-  sunnah.com translations. Sunnah.com's About page (§8 "Reproduction,
-  Copying, Scraping") states: *"We do not permit the scraping of our
-  data, nor mass reproduction of entire books or collections on other
-  websites"* — only individual hadith for teaching/presentation are
-  permitted. The translations are modern Darussalam ones (e.g. Muhammad
+### Hadith — fawazahmed0 / sunnah.com English translations
+- SKIPPED. The English editions are the sunnah.com translations.
+  Sunnah.com's About page (§8 "Reproduction, Copying, Scraping")
+  states: *"We do not permit the scraping of our data, nor mass
+  reproduction of entire books or collections on other websites"* —
+  only individual hadith for teaching/presentation are permitted.
+  The translations are modern Darussalam ones (e.g. Muhammad
   Muhsin Khan for Bukhari, d. 2021). No licence allowing commercial
   app distribution of the full English texts could be verified.
+  Build-30 uses HadeethEnc translations instead.
 
 ### Tafsir — Yusuf Ali commentary (English)
 - SKIPPED. The commentary text itself is public domain (Yusuf Ali

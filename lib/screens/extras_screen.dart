@@ -5,7 +5,7 @@ import '../theme.dart';
 import '../widgets.dart';
 
 /// Extras tab (Round 4, 2026-11-21): a bottom tab between Quran and
-/// Settings (third of four since the 2026-11-26 liquid-glass brief). It holds every extra tool in one place — the six
+/// Settings. It holds every extra tool in one place — the six
 /// everyday tools (Qibla, Tasbih, Duas, 99 Names, Khatma, Calendar) and
 /// all Phase 2 features (Hadith, Tafsir, test mode, Ramadan, home
 /// widget). Phase 2 features live here, never as their own bottom tabs.
@@ -36,12 +36,12 @@ class ExtrasScreen extends StatelessWidget {
   /// One entry per row; every row renders identically.
   static const _rows = [
     // Everyday Tools
-    (Icons.explore_rounded, 'qibla', 'qibla_desc', Color(0xFF075B43), 'qibla'),
+    (Icons.explore_rounded, 'qibla', 'qibla_desc', Color(0xFF0B5F3B), 'qibla'),
     (
       Icons.blur_circular_rounded,
       'tasbih',
       'tasbih_desc',
-      Color(0xFF7B1FA2),
+      Color(0xFFC9A45C),
       'tasbih',
     ),
     (
@@ -55,22 +55,22 @@ class ExtrasScreen extends StatelessWidget {
       Icons.auto_awesome_rounded,
       'names99',
       'names99_desc',
-      Color(0xFF1565C0),
+      Color(0xFFC9A45C),
       'names',
     ),
-    (Icons.flag_rounded, 'khatma', 'khatma_desc', Color(0xFFEF6C00), 'khatma'),
+    (Icons.flag_rounded, 'khatma', 'khatma_desc', Color(0xFF064A32), 'khatma'),
     (
       Icons.calendar_month_rounded,
       'calendar',
       'calendar_desc',
-      Color(0xFF00838F),
+      Color(0xFFC9A45C),
       'calendar',
     ),
     (
       Icons.wb_twilight_rounded,
       'azkar',
       'azkar_desc',
-      Color(0xFFEF6C00),
+      Color(0xFF064A32),
       'azkar',
     ),
     (
@@ -85,14 +85,14 @@ class ExtrasScreen extends StatelessWidget {
       Icons.library_books_rounded,
       'hadith',
       'hadith_desc',
-      Color(0xFF6D4C41),
+      Color(0xFF064A32),
       'hadith',
     ),
     (
       Icons.text_snippet_rounded,
       'tafsir',
       'tafsir_desc',
-      Color(0xFF0B3D91),
+      Color(0xFF0B5F3B),
       'tafsir',
     ),
     // Word-by-word row hidden: no licensed word data (phase 2).
@@ -103,7 +103,7 @@ class ExtrasScreen extends StatelessWidget {
       Icons.quiz_rounded,
       'test_mode',
       'test_mode_desc',
-      Color(0xFFC2185B),
+      Color(0xFFC9A45C),
       'testmode',
     ),
     // More
@@ -111,14 +111,14 @@ class ExtrasScreen extends StatelessWidget {
       Icons.nightlight_round_rounded,
       'ramadan_mode',
       'ramadan_mode_desc',
-      Color(0xFF283593),
+      Color(0xFF064A32),
       'ramadan',
     ),
     (
       Icons.widgets_rounded,
       'home_widget',
       'home_widget_desc',
-      Color(0xFF546E7A),
+      Color(0xFFC9A45C),
       'widget',
     ),
   ];

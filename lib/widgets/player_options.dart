@@ -337,21 +337,9 @@ class _PlayerOptionsSheetState extends State<_PlayerOptionsSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(22),
-                gradient: LinearGradient(
-                  colors: selected
-                      ? [
-                          Colors.white.withValues(alpha: p.dark ? 0.28 : 0.45),
-                          p.emerald.withValues(alpha: p.dark ? 0.18 : 0.10),
-                        ]
-                      : [
-                          Colors.white.withValues(alpha: p.dark ? 0.06 : 0.18),
-                          Colors.white.withValues(alpha: p.dark ? 0.03 : 0.08),
-                        ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                color: selected ? p.activeFill : p.cardFill,
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: p.dark ? 0.45 : 0.95),
+                  color: selected ? p.gold : p.cardBorder,
                   width: 1.2,
                 ),
                 boxShadow: selected

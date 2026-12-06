@@ -11,7 +11,7 @@ import '../theme.dart';
 import '../widgets.dart';
 
 /// The 99 Names of Allah: decorated header, search, and a uniform
-/// 3-column grid of equal liquid-glass cards. Tap a card for its
+/// 3-column grid of equal solid cards. Tap a card for its
 /// meaning; tap its play button to hear the name recited (bundled
 /// human pronunciation — see assets/names/LICENSE.txt) through the
 /// app-wide bottom player.
@@ -185,29 +185,28 @@ class _NamesScreenState extends State<NamesScreen> {
                       )
                     : ValueListenableBuilder<int?>(
                         valueListenable: audio.currentName,
-                        builder: (context, currentName, _) =>
-                            GridView.builder(
-                              padding: EdgeInsets.fromLTRB(
-                                20,
-                                12,
-                                20,
-                                audio.hasActiveSession ? 104 : 16,
+                        builder: (context, currentName, _) => GridView.builder(
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            12,
+                            20,
+                            audio.hasActiveSession ? 104 : 16,
+                          ),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 3,
+                                mainAxisSpacing: 16,
+                                crossAxisSpacing: 12,
+                                // Bigger body (Umar, 2026-11-28).
+                                mainAxisExtent: 152,
                               ),
-                              gridDelegate:
-                                  const SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: 3,
-                                    mainAxisSpacing: 16,
-                                    crossAxisSpacing: 12,
-                                    // Bigger body (Umar, 2026-11-28).
-                                    mainAxisExtent: 152,
-                                  ),
-                              itemCount: filtered.length,
-                              itemBuilder: (context, i) {
-                                final number = filtered[i].$1;
-                                final name = filtered[i].$2;
-                                return _nameCard(p, number, name);
-                              },
-                            ),
+                          itemCount: filtered.length,
+                          itemBuilder: (context, i) {
+                            final number = filtered[i].$1;
+                            final name = filtered[i].$2;
+                            return _nameCard(p, number, name);
+                          },
+                        ),
                       ),
               ),
               // Full-width mosque-silhouette footer band, as in the
@@ -509,19 +508,12 @@ class _NamesScreenState extends State<NamesScreen> {
                   size: 21,
                 ),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 36,
-                  minHeight: 36,
-                ),
+                constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
                 style: IconButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  backgroundColor: isCurrent
-                      ? p.emerald
-                      : (p.dark
-                            ? Colors.white.withValues(alpha: 0.12)
-                            : Colors.white.withValues(alpha: 0.75)),
-                  foregroundColor: isCurrent ? p.onEmerald : p.emerald,
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.8)),
+                  backgroundColor: isCurrent ? p.emerald : p.activeFill,
+                  foregroundColor: isCurrent ? p.onEmerald : p.activeText,
+                  side: BorderSide(color: p.cardBorder),
                 ),
                 tooltip: playing ? tr('pause') : tr('play'),
                 onPressed: () => _toggleName(number),

@@ -2,39 +2,38 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// QUBA design tokens — build-29 picture theme.
+/// QUBA design tokens — build-30 Golden Arch theme.
 ///
-/// Both modes sit on Umar's blue mosque background pictures with
-/// white text; accents are dark blue to match (deep navy primary,
-/// bright blue highlights, pale blue tints). Dark mode uses the
-/// night picture with the same white font and blue accents.
+/// Light mode is a warm cream body with solid premium cards, deep
+/// emerald ink and gold accents. Dark mode keeps the same identity
+/// on a deep emerald/navy body with cream text and gold accents.
 class QubaColors {
   // Brand (shared by both themes)
-  static const emerald = Color(0xFF0B3D91);
-  static const emeraldDeep = Color(0xFF06265C);
-  static const emeraldBright = Color(0xFF5FB8FF);
+  static const emerald = Color(0xFF0B5F3B);
+  static const emeraldDeep = Color(0xFF064A32);
+  static const emeraldBright = Color(0xFF2E9E63);
   static const gold = Color(0xFFC9A45C);
-  static const champagne = Color(0xFFE8D6B5);
+  static const champagne = Color(0xFFF3E3BC);
 
-  // Light — screenshot palette with clear v4 glass tint.
-  static const creamBg = Color(0xFF0A2E5E); // deep-blue fallback behind the picture
-  static const creamSecondary = Color(0xFF0D3568);
-  static const creamCard = Color(0x14F2FBF5); // clear glass, low tint
-  static const creamBorder = Color(0xF2FFFFFF); // bright glass rim
-  static const inkText = Color(0xFFFFFFFF); // white font on the picture (build-29)
-  static const inkMuted = Color(0xFFD9E8F7); // light blue-grey secondary
-  static const mintActive = Color(0x4D0B3D91);
-  static const mintActiveText = Color(0xFFFFFFFF);
+  // Light — Golden Arch cream body, solid cards, emerald ink.
+  static const creamBg = Color(0xFFF7F0DF);
+  static const creamSecondary = Color(0xFFFFF8E8);
+  static const creamCard = Color(0xFFFFFFFF);
+  static const creamBorder = Color(0xFFE4D2A8);
+  static const inkText = Color(0xFF17211B);
+  static const inkMuted = Color(0xFF6B6A5E);
+  static const mintActive = Color(0xFFDDF4E5);
+  static const mintActiveText = Color(0xFF064A32);
 
-  // Dark — professional black, not green-washed.
-  static const nightBg = Color(0xFF050505);
-  static const nightSecondary = Color(0xFF0B0F0D);
-  static const nightCard = Color(0x14161D19); // clear glass, low tint
-  static const nightBorder = Color(0x40FFFFFF);
-  static const nightText = Color(0xFFFFFFFF);
-  static const nightMuted = Color(0xFFD9E8F7);
-  static const nightActive = Color(0xFF0B2E5E);
-  static const nightActiveText = Color(0xFFBFE0FF);
+  // Dark — deep emerald/navy body, solid cards, cream text.
+  static const nightBg = Color(0xFF07140F);
+  static const nightSecondary = Color(0xFF0B1F18);
+  static const nightCard = Color(0xFF10261D);
+  static const nightBorder = Color(0xFF8A6D3B);
+  static const nightText = Color(0xFFFFF7E6);
+  static const nightMuted = Color(0xFFD8CDB4);
+  static const nightActive = Color(0xFF14532D);
+  static const nightActiveText = Color(0xFFFFE9A8);
 }
 
 /// Resolved palette for the current brightness. Every screen reads its
@@ -84,14 +83,14 @@ class QubaPalette {
     cardBorder: QubaColors.creamBorder,
     ink: QubaColors.inkText,
     muted: QubaColors.inkMuted,
-    emerald: Color(0xFF7FC4FF),
+    emerald: QubaColors.emerald,
     emeraldDeep: QubaColors.emerald,
     gold: QubaColors.gold,
     champagne: QubaColors.champagne,
     activeFill: QubaColors.mintActive,
     activeText: QubaColors.mintActiveText,
-    pattern: Color(0x33FFFFFF),
-    shadow: Color(0x66000000),
+    pattern: Color(0x1FC9A45C),
+    shadow: Color(0x26064A32),
     onEmerald: Colors.white,
   );
 
@@ -109,7 +108,7 @@ class QubaPalette {
     champagne: QubaColors.champagne,
     activeFill: QubaColors.nightActive,
     activeText: QubaColors.nightActiveText,
-    pattern: Color(0x33FFFFFF),
+    pattern: Color(0x2EC9A45C),
     shadow: Color(0x99000000),
     onEmerald: Colors.white,
   );
@@ -120,59 +119,52 @@ class QubaPalette {
       : lightPalette;
 }
 
-FilledButtonThemeData _glassFilledButton(bool dark) => FilledButtonThemeData(
+FilledButtonThemeData _solidFilledButton(bool dark) => FilledButtonThemeData(
   style: FilledButton.styleFrom(
-    backgroundColor: dark
-        ? QubaColors.emeraldBright.withValues(alpha: 0.85)
-        : QubaColors.emerald.withValues(alpha: 0.92),
+    backgroundColor: QubaColors.emerald,
     foregroundColor: Colors.white,
     elevation: 0,
     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(18),
-      side: BorderSide(
-        color: Colors.white.withValues(alpha: dark ? 0.45 : 0.65),
-        width: 1.2,
-      ),
+      side: const BorderSide(color: QubaColors.gold, width: 1.2),
     ),
   ),
 );
 
-ElevatedButtonThemeData _glassElevatedButton(bool dark) =>
+ElevatedButtonThemeData _solidElevatedButton(bool dark) =>
     ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: dark
-            ? Colors.white.withValues(alpha: 0.10)
-            : Colors.white.withValues(alpha: 0.55),
-        foregroundColor: Colors.white,
+        backgroundColor: dark ? QubaColors.nightCard : Colors.white,
+        foregroundColor: dark ? QubaColors.nightText : QubaColors.inkText,
         elevation: 0,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
           side: BorderSide(
-            color: Colors.white.withValues(alpha: dark ? 0.35 : 0.85),
+            color: dark ? QubaColors.nightBorder : QubaColors.creamBorder,
             width: 1.2,
           ),
         ),
       ),
     );
 
-SegmentedButtonThemeData _glassSegmentedButton(bool dark) =>
+SegmentedButtonThemeData _solidSegmentedButton(bool dark) =>
     SegmentedButtonThemeData(
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected)
               ? (dark ? QubaColors.nightActive : QubaColors.mintActive)
-              : Colors.white.withValues(alpha: dark ? 0.05 : 0.14),
+              : (dark ? QubaColors.nightCard : Colors.white),
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.selected)
-              ? (dark ? QubaColors.nightActiveText : Colors.white)
-              : Colors.white,
+              ? (dark ? QubaColors.nightActiveText : QubaColors.mintActiveText)
+              : (dark ? QubaColors.nightText : QubaColors.inkText),
         ),
         side: WidgetStateProperty.all(
           BorderSide(
-            color: Colors.white.withValues(alpha: dark ? 0.35 : 0.85),
+            color: dark ? QubaColors.nightBorder : QubaColors.creamBorder,
             width: 1.1,
           ),
         ),
@@ -182,17 +174,19 @@ SegmentedButtonThemeData _glassSegmentedButton(bool dark) =>
       ),
     );
 
-ChipThemeData _glassChip(bool dark) => ChipThemeData(
-  backgroundColor: Colors.white.withValues(alpha: dark ? 0.05 : 0.14),
+ChipThemeData _solidChip(bool dark) => ChipThemeData(
+  backgroundColor: dark ? QubaColors.nightCard : Colors.white,
   selectedColor: dark ? QubaColors.nightActive : QubaColors.mintActive,
   side: BorderSide(
-    color: Colors.white.withValues(alpha: dark ? 0.35 : 0.85),
+    color: dark ? QubaColors.nightBorder : QubaColors.creamBorder,
     width: 1.1,
   ),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-  labelStyle: const TextStyle(color: Colors.white),
+  labelStyle: TextStyle(
+    color: dark ? QubaColors.nightText : QubaColors.inkText,
+  ),
   secondaryLabelStyle: TextStyle(
-    color: dark ? QubaColors.nightActiveText : Colors.white,
+    color: dark ? QubaColors.nightActiveText : QubaColors.mintActiveText,
     fontWeight: FontWeight.w700,
   ),
 );
@@ -207,7 +201,7 @@ ThemeData qubaLightTheme() {
       primary: QubaColors.emerald,
       secondary: QubaColors.gold,
       surface: QubaColors.creamSecondary,
-      onSurface: Colors.white,
+      onSurface: QubaColors.inkText,
       onSurfaceVariant: QubaColors.inkMuted,
       onPrimary: Colors.white,
     ),
@@ -225,23 +219,24 @@ ThemeData qubaLightTheme() {
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: QubaColors.creamBg,
-      foregroundColor: Colors.white,
+      foregroundColor: QubaColors.inkText,
       elevation: 0,
       centerTitle: false,
     ),
-    dividerColor: Colors.white.withValues(alpha: 0.18),
-    iconTheme: const IconThemeData(color: Colors.white),
+    dividerColor: QubaColors.creamBorder,
+    iconTheme: const IconThemeData(color: QubaColors.inkText),
     textTheme: base.textTheme.apply(
-      bodyColor: Colors.white,
-      displayColor: Colors.white,
+      bodyColor: QubaColors.inkText,
+      displayColor: QubaColors.inkText,
     ),
-    filledButtonTheme: _glassFilledButton(false),
-    elevatedButtonTheme: _glassElevatedButton(false),
-    segmentedButtonTheme: _glassSegmentedButton(false),
-    chipTheme: _glassChip(false),
+    filledButtonTheme: _solidFilledButton(false),
+    elevatedButtonTheme: _solidElevatedButton(false),
+    segmentedButtonTheme: _solidSegmentedButton(false),
+    chipTheme: _solidChip(false),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? QubaColors.emeraldBright : null,
+        (s) =>
+            s.contains(WidgetState.selected) ? QubaColors.emeraldBright : null,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
@@ -276,7 +271,7 @@ ThemeData qubaDarkTheme() {
       primary: QubaColors.emeraldBright,
       secondary: QubaColors.gold,
       surface: QubaColors.nightSecondary,
-      onSurface: Colors.white,
+      onSurface: QubaColors.nightText,
       onSurfaceVariant: QubaColors.nightMuted,
       onPrimary: Colors.white,
     ),
@@ -298,16 +293,16 @@ ThemeData qubaDarkTheme() {
       elevation: 0,
       centerTitle: false,
     ),
-    dividerColor: Colors.white.withValues(alpha: 0.14),
-    iconTheme: const IconThemeData(color: Colors.white),
+    dividerColor: QubaColors.nightBorder,
+    iconTheme: const IconThemeData(color: QubaColors.nightText),
     textTheme: base.textTheme.apply(
-      bodyColor: Colors.white,
-      displayColor: Colors.white,
+      bodyColor: QubaColors.nightText,
+      displayColor: QubaColors.nightText,
     ),
-    filledButtonTheme: _glassFilledButton(true),
-    elevatedButtonTheme: _glassElevatedButton(true),
-    segmentedButtonTheme: _glassSegmentedButton(true),
-    chipTheme: _glassChip(true),
+    filledButtonTheme: _solidFilledButton(true),
+    elevatedButtonTheme: _solidElevatedButton(true),
+    segmentedButtonTheme: _solidSegmentedButton(true),
+    chipTheme: _solidChip(true),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
         (s) =>

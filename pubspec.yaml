@@ -1,7 +1,7 @@
 name: quba
 description: "QUBA — Quran, prayer times and Athan. Offline-first Islamic companion."
 publish_to: 'none'
-version: 1.0.0+21
+version: 1.0.0+22
 
 environment:
   sdk: ^3.13.7
@@ -44,12 +44,8 @@ flutter:
     - assets/quran/trans_ur_jalandhry.json
     - assets/quran/trans_fa_ghomshei.json
     - assets/quran/trans_en_yusufali.json
-    - assets/hadith/bukhari.json
-    - assets/hadith/muslim.json
-    - assets/hadith/abudawud.json
-    - assets/hadith/tirmidhi.json
-    - assets/hadith/nasai.json
-    - assets/hadith/ibnmajah.json
+    - assets/hadeethenc/meta.json
+    - assets/hadeethenc/lang/
     - assets/tafsir/jalalayn.json
     - assets/fonts/OFL-ScheherazadeNew.txt
     - assets/images/mosque_arch.webp

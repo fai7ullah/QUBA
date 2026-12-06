@@ -131,7 +131,7 @@ class _TestModeScreenState extends State<TestModeScreen> {
                       title: tr('test_title'),
                       subtitle: tr('test_subtitle'),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     if (_session == null)
                       _setup(p)
                     else if (_finished)
@@ -188,7 +188,7 @@ class _TestModeScreenState extends State<TestModeScreen> {
             },
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
@@ -208,7 +208,7 @@ class _TestModeScreenState extends State<TestModeScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         SectionLabel(tr('test_mode_type')),
         const SizedBox(height: 8),
         _modeCard(
@@ -226,7 +226,7 @@ class _TestModeScreenState extends State<TestModeScreen> {
           title: tr('test_mode_next_ayah'),
           desc: tr('test_mode_next_ayah_desc'),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
         FilledButton.icon(
           onPressed: _start,
           icon: const Icon(Icons.play_arrow_rounded),
@@ -234,7 +234,7 @@ class _TestModeScreenState extends State<TestModeScreen> {
           style: FilledButton.styleFrom(
             backgroundColor: p.emerald,
             foregroundColor: p.onEmerald,
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             textStyle: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
@@ -251,7 +251,7 @@ class _TestModeScreenState extends State<TestModeScreen> {
     required TextEditingController controller,
   }) {
     return GlassCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -294,6 +294,7 @@ class _TestModeScreenState extends State<TestModeScreen> {
   }) {
     final selected = _mode == mode;
     return GlassCard(
+      padding: const EdgeInsets.all(14),
       onTap: () => setState(() => _mode = mode),
       child: Row(
         children: [
@@ -405,7 +406,7 @@ class _TestModeScreenState extends State<TestModeScreen> {
           _hideWordsCard(p, session)
         else
           _nextAyahCard(p, session),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(
@@ -760,7 +761,7 @@ class _TestModeScreenState extends State<TestModeScreen> {
           style: FilledButton.styleFrom(
             backgroundColor: p.emerald,
             foregroundColor: p.onEmerald,
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: const EdgeInsets.symmetric(vertical: 12),
           ),
         ),
         const SizedBox(height: 10),

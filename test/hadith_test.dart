@@ -5,203 +5,212 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:quba/hadith/hadith_repo.dart';
 
-/// Hadith data assets + HadithRepository checks.
+/// HadeethEnc Hadith data + repository checks.
 ///
-/// The file-integrity tests read the JSON straight from disk with
-/// dart:io (same pattern as translation_test.dart) — they pass or fail
-/// on the real files, with no asset pipeline involved.
-///
-/// The repository tests run in file order on purpose: the real-asset
-/// tests load through rootBundle first (the six files are declared in
-/// pubspec.yaml), and only then does the loadForTest test overwrite the
-/// singleton's 'bukhari' book with a tiny hand-built map — loadBook is
-/// a no-op once a book is loaded, so the order matters.
+/// The file-integrity tests read the bundled HadeethEnc assets from
+/// disk. The repository tests then use a tiny hand-built data set so
+/// paging and language fallback are checked without depending on a
+/// particular hadith id.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   Map<String, dynamic> readJson(String path) =>
       jsonDecode(File(path).readAsStringSync()) as Map<String, dynamic>;
 
-  const bookIds = [
-    'bukhari',
-    'muslim',
-    'abudawud',
-    'tirmidhi',
-    'nasai',
-    'ibnmajah',
-  ];
+  Map<String, dynamic> readGzipJson(String path) {
+    final bytes = GZipCodec().decode(File(path).readAsBytesSync());
+    return jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+  }
 
-  group('hadith data files (dart:io)', () {
-    for (final id in bookIds) {
-      test('$id: total matches parsed count; every hadith has Arabic', () {
-        final json = readJson('assets/hadith/$id.json');
-        expect(json['book'], id);
-        expect(
-          (json['title_en'] as String).isNotEmpty,
-          true,
-          reason: '$id title_en',
-        );
-        expect(
-          (json['title_ar'] as String).isNotEmpty,
-          true,
-          reason: '$id title_ar',
-        );
-        final total = json['total'] as int;
-        final chapters = json['chapters'] as List<dynamic>;
-        expect(chapters.isNotEmpty, true, reason: '$id has no chapters');
-        var count = 0;
-        for (final c in chapters) {
-          final cm = c as Map<String, dynamic>;
-          final hadiths = cm['hadiths'] as List<dynamic>;
-          for (final h in hadiths) {
-            final hm = h as Map<String, dynamic>;
-            expect(
-              (hm['ar'] as String).isNotEmpty,
-              true,
-              reason: '$id hadith ${hm['n']} has empty Arabic',
-            );
-            count++;
-          }
-        }
-        expect(
-          count,
-          total,
-          reason: '$id parsed count must match the file "total"',
-        );
-      });
-
-      test('$id spot check: first hadith non-empty with a reference', () {
-        final json = readJson('assets/hadith/$id.json');
-        final chapters = json['chapters'] as List<dynamic>;
-        final first =
-            ((chapters[0] as Map<String, dynamic>)['hadiths']
-                    as List<dynamic>)[0]
-                as Map<String, dynamic>;
-        expect((first['ar'] as String).isNotEmpty, true);
-        expect((first['ref'] as String).isNotEmpty, true);
-      });
-    }
-  });
-
-  group('HadithRepository (rootBundle, real assets)', () {
-    test('loads all six books; totals match the files', () async {
-      final repo = HadithRepository.instance;
-      for (final id in bookIds) {
-        await repo.loadBook(id);
-        expect(repo.isLoaded(id), true, reason: '$id should load');
-        expect(repo.isAvailable(id), true);
-        final book = repo.book(id)!;
-        final fileTotal = readJson('assets/hadith/$id.json')['total'] as int;
-        expect(book.total, fileTotal, reason: '$id total');
-        expect(book.count, fileTotal, reason: '$id parsed count');
+  group('HadeethEnc data files (dart:io)', () {
+    test('six-book Hadith assets are no longer shipped', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      expect(pubspec.contains('assets/hadeethenc/meta.json'), true);
+      expect(pubspec.contains('assets/hadeethenc/lang/'), true);
+      for (final id in [
+        'bukhari',
+        'muslim',
+        'abudawud',
+        'tirmidhi',
+        'nasai',
+        'ibnmajah',
+      ]) {
+        expect(pubspec.contains('assets/hadith/$id.json'), false, reason: id);
+        expect(File('assets/hadith/$id.json').existsSync(), false, reason: id);
       }
-      expect(repo.books.length, 6);
-      expect(
-        repo.books.map((b) => b.id).toList(),
-        bookIds,
-        reason: 'books are listed in canonical order',
-      );
     });
 
-    test('search finds Arabic matches across books', () async {
-      final repo = HadithRepository.instance;
-      await repo.loadAll();
-      expect(
-        repo.search('الله').isNotEmpty,
-        true,
-        reason: 'Arabic search should find matches',
-      );
-      // All six books are Arabic-only in the current data (every "en"
-      // is null), so an English query correctly finds nothing. The
-      // English search path itself is covered by the loadForTest test
-      // below with hand-built English content. If translations ship
-      // later, this expectation must be revisited.
-      expect(
-        repo.search('Allah'),
-        isEmpty,
-        reason: 'current data is Arabic-only',
-      );
-      expect(repo.search(''), isEmpty);
-      expect(repo.search('zzzqqqxxyy'), isEmpty);
-      final limited = repo.search('الله', limit: 5);
-      expect(limited.length, lessThanOrEqualTo(5));
+    test('meta counts agree with the bundled language files', () {
+      final meta = readJson('assets/hadeethenc/meta.json');
+      final languages = meta['languages'] as List<dynamic>;
+      final categories = meta['categories'] as List<dynamic>;
+      final mapping = meta['category_hadiths'] as Map<String, dynamic>;
+      expect(languages.length, 72);
+      expect(categories.length, meta['category_count']);
+      expect(categories.length, 493);
+      final unique = <String>{};
+      for (final ids in mapping.values) {
+        unique.addAll((ids as List<dynamic>).map((e) => '$e'));
+      }
+      expect(unique.length, meta['hadith_count']);
+      for (final raw in languages) {
+        final code = (raw as Map<String, dynamic>)['code'] as String;
+        expect(
+          File('assets/hadeethenc/lang/$code.json.gz').existsSync(),
+          true,
+          reason: code,
+        );
+      }
+      final arabic = readGzipJson('assets/hadeethenc/lang/ar.json.gz');
+      final arabicHadiths = arabic['hadiths'] as Map<String, dynamic>;
+      expect(arabicHadiths.length, meta['hadith_count']);
+      for (final e in arabicHadiths.entries) {
+        final h = e.value as Map<String, dynamic>;
+        expect((h['title'] as String).isNotEmpty, true, reason: e.key);
+        expect((h['hadeeth'] as String).isNotEmpty, true, reason: e.key);
+      }
+      final english = readGzipJson('assets/hadeethenc/lang/en.json.gz');
+      final englishHadiths = english['hadiths'] as Map<String, dynamic>;
+      expect(englishHadiths.isNotEmpty, true);
+      expect(englishHadiths.length, lessThanOrEqualTo(arabicHadiths.length));
     });
   });
 
-  group('HadithRepository search logic (loadForTest, no assets)', () {
-    test('Arabic search ignores diacritics; English is case-insensitive', () {
-      final repo = HadithRepository.instance;
-      repo.loadForTest('bukhari', {
-        'book': 'bukhari',
-        'title_en': 'Sahih al-Bukhari',
-        'title_ar': 'صحيح البخاري',
-        'total': 2,
-        'chapters': [
-          {
-            'n': 1,
-            'title_en': 'Revelation',
-            'title_ar': 'بدء الوحي',
-            'hadiths': [
-              {
-                'n': 1,
-                'ar': 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ',
-                'en': 'Actions are but by intentions.',
-                'grade': 'Sahih',
-                'ref': 'Sahih al-Bukhari 1',
-              },
-              {
-                'n': 2,
-                'ar': 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ',
-                'en': null,
-                'grade': null,
-                'ref': 'Sahih al-Bukhari 2',
-              },
-            ],
+  group('HadithEncRepository (rootBundle, real assets)', () {
+    test('loads meta and one real detail', () async {
+      final repo = HadithEncRepository.instance;
+      await repo.loadMeta();
+      expect(repo.metaLoaded, true);
+      expect(repo.languages.length, 72);
+      expect(repo.rootCategories.length, 7);
+      final firstId = repo.hadithIdsForCategory('1').first;
+      final detail = await repo.detail(firstId, 'en');
+      expect(detail, isNotNull);
+      expect(detail!.arabic.hadeeth.isNotEmpty, true);
+      expect(detail.translationAvailable, true);
+    });
+  });
+
+  group('HadithEncRepository logic (loadForTest)', () {
+    setUp(() {
+      HadithEncRepository.instance.loadForTest(
+        {
+          'version': 'API v1 retrieved 2026-12-06',
+          'hadith_count': 25,
+          'category_count': 2,
+          'translation_records': 26,
+          'languages': [
+            {'code': 'ar', 'native': 'العربية'},
+            {'code': 'en', 'native': 'English'},
+            {'code': 'ur', 'native': 'اردو'},
+            {'code': 'ps', 'native': 'پښتو'},
+          ],
+          'categories': [
+            {'id': '1', 'parent_id': null, 'count': 25},
+            {'id': '2', 'parent_id': '1', 'count': 1},
+          ],
+          'category_hadiths': {
+            '1': [for (var i = 1; i <= 25; i++) '$i'],
+            '2': ['1'],
           },
-        ],
-      });
-      expect(repo.isLoaded('bukhari'), true);
-      expect(repo.book('bukhari')!.count, 2);
-      expect(repo.book('bukhari')!.total, 2);
-      // The real-asset tests above may already have loaded the other
-      // books, so these assertions check the small map's hadiths are
-      // found (by ref) rather than exact hit counts.
-      bool found(String query, String ref) =>
-          repo.search(query).any((h) => h.ref == ref);
-      // Query without tashkeel finds text with tashkeel.
-      expect(found('الاعمال', 'Sahih al-Bukhari 1'), true);
-      expect(found('actions', 'Sahih al-Bukhari 1'), true);
-      expect(found('ACTIONS', 'Sahih al-Bukhari 1'), true);
-      // Arabic-only hadith is invisible to English search: hadith 2
-      // means "I seek refuge" in Arabic but has no English text.
-      expect(found('refuge', 'Sahih al-Bukhari 2'), false);
-      expect(found('اعوذ', 'Sahih al-Bukhari 2'), true);
-      expect(repo.search(''), isEmpty);
-      // The limit is respected.
-      expect(repo.search('ا', limit: 1).length, 1);
+          'fallback_category_titles': {'1': 'Faith', '2': 'Intentions'},
+        },
+        {
+          'ar': {
+            'category_titles': {'1': 'الإيمان', '2': 'النية'},
+            'hadiths': {
+              for (var i = 1; i <= 25; i++)
+                '$i': {
+                  'title': 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ $i',
+                  'hadeeth': 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ $i',
+                  'intro': '',
+                  'attribution': 'متفق عليه',
+                  'grade': 'صحيح',
+                  'explanation': 'شرح',
+                  'hints': ['فائدة'],
+                  'reference': 'مرجع',
+                  'words_meanings': [
+                    {'word': 'النية', 'meaning': 'القصد'},
+                  ],
+                  'categories': ['1'],
+                  'translations': ['ar', 'en'],
+                },
+            },
+          },
+          'en': {
+            'category_titles': {'1': 'Faith', '2': 'Intentions'},
+            'hadiths': {
+              for (var i = 1; i <= 25; i++)
+                '$i': {
+                  'title': 'Actions are but by intentions $i',
+                  'hadeeth': 'Actions are but by intentions. $i',
+                  'intro': '',
+                  'attribution': 'Agreed upon',
+                  'grade': 'Sahih',
+                  'explanation': 'Explanation',
+                  'hints': ['Benefit'],
+                  'reference': '',
+                  'words_meanings': [],
+                  'categories': ['1'],
+                  'translations': ['ar', 'en'],
+                },
+            },
+          },
+          'ur': {
+            'category_titles': {'1': 'ایمان', '2': 'نیت'},
+            'hadiths': {
+              '1': {
+                'title': 'اعمال کا دارومدار نیتوں پر ہے',
+                'hadeeth': 'اعمال کا دارومدار نیتوں پر ہے۔',
+                'intro': '',
+                'attribution': 'متفق علیہ',
+                'grade': 'صحیح',
+                'explanation': 'شرح',
+                'hints': ['فائدہ'],
+                'reference': '',
+                'words_meanings': [],
+                'categories': ['1'],
+                'translations': ['ar', 'en', 'ur'],
+              },
+            },
+          },
+        },
+      );
     });
 
-    test('real bukhari file parses via loadForTest and is searchable', () {
-      // Verifies the parse + search path on the REAL file without the
-      // asset pipeline (which needs the pubspec entries the integrator
-      // adds). Runs last: it replaces the small test map with the full
-      // book.
-      final repo = HadithRepository.instance;
-      repo.loadForTest('bukhari', readJson('assets/hadith/bukhari.json'));
-      final book = repo.book('bukhari')!;
-      expect(book.total, book.count);
-      expect(book.chapters.isNotEmpty, true);
-      expect(repo.search('الله').isNotEmpty, true);
-      // Bukhari is Arabic-only in the current data (every "en" null).
-      expect(repo.search('Allah'), isEmpty);
+    test('category paging returns clean pages', () async {
+      final repo = HadithEncRepository.instance;
+      expect(repo.pageCount('1'), 2);
+      final page0 = await repo.categoryPage('1', 0, 'en');
+      final page1 = await repo.categoryPage('1', 1, 'en');
+      expect(page0.length, HadithEncRepository.pageSize);
+      expect(page1.length, 5);
+      expect(page1.first.id, '21');
+      expect(HadithEncRepository.pageSlice(['1', '2'], 5), isEmpty);
     });
 
-    test('unknown book ids stay unavailable', () async {
-      final repo = HadithRepository.instance;
-      await repo.loadBook('no_such_book');
-      expect(repo.isLoaded('no_such_book'), false);
-      expect(repo.isAvailable('no_such_book'), false);
-      expect(repo.book('no_such_book'), null);
+    test('language fallback never invents a translation', () async {
+      final repo = HadithEncRepository.instance;
+      expect(
+        HadithEncRepository.resolveLanguage('ps', ['ar', 'en', 'ps']),
+        'ps',
+      );
+      expect(HadithEncRepository.resolveLanguage('xx', ['ar', 'en']), 'en');
+      final available = await repo.detail('1', 'ur');
+      expect(available!.translationAvailable, true);
+      final missing = await repo.detail('2', 'ur');
+      expect(missing!.translationAvailable, false);
+      expect(missing.translation, isNull);
+      expect(missing.fallbackTranslation, isNotNull);
+      expect(missing.arabic.hadeeth.isNotEmpty, true);
+    });
+
+    test('search matches Arabic without diacritics and English text', () async {
+      final repo = HadithEncRepository.instance;
+      expect((await repo.search('الاعمال', 'en')).isNotEmpty, true);
+      expect((await repo.search('intentions', 'en')).isNotEmpty, true);
+      expect(await repo.search('zzzqqqxxyy', 'en'), isEmpty);
+      expect(await repo.search('', 'en'), isEmpty);
     });
   });
 }

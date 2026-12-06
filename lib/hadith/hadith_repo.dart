@@ -1,247 +1,452 @@
 import 'dart:convert';
+import 'dart:io' show GZipCodec;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../data.dart';
 
-/// One hadith from a bundled collection.
-///
-/// The Arabic matn is the classical text (public domain); [english] is
-/// the bundled translation when the book ships one, or null for
-/// Arabic-only books. [grade] (e.g. "Sahih") is null when the source
-/// carries no grade for this hadith.
-///
-/// [normalizedArabic] / [englishLower] are search indexes computed once
-/// at parse time so [HadithRepository.search] never re-normalizes text.
-class Hadith {
-  Hadith({
-    required this.number,
-    required this.arabic,
-    required this.english,
-    required this.grade,
-    required this.ref,
-    required this.bookId,
-    required this.chapter,
-  }) : normalizedArabic = QuranRepository.normalizeArabic(arabic),
-       englishLower = english?.toLowerCase();
+/// One HadeethEnc language option.
+class HadithEncLanguage {
+  const HadithEncLanguage({required this.code, required this.nativeName});
 
-  final int number;
-  final String arabic;
-  final String? english;
-  final String? grade;
-  final String ref;
-  final String bookId;
-  final int chapter;
-  final String normalizedArabic;
-  final String? englishLower;
+  final String code;
+  final String nativeName;
 }
 
-/// One chapter (bab) of a hadith book. Titles may be empty strings in
-/// the data; the UI falls back to "Chapter N" (tr('hadith_chapter_n')).
-class HadithChapter {
-  const HadithChapter({
-    required this.number,
-    required this.titleEn,
-    required this.titleAr,
-    required this.hadiths,
-  });
-
-  final int number;
-  final String titleEn;
-  final String titleAr;
-  final List<Hadith> hadiths;
-}
-
-/// One parsed hadith book. [total] is the count declared in the file;
-/// [count] is the number of hadiths actually parsed — the two must
-/// agree (see test/hadith_test.dart).
-class HadithBook {
-  const HadithBook({
+/// One HadeethEnc category. [parentId] is null for root categories.
+class HadithEncCategory {
+  const HadithEncCategory({
     required this.id,
-    required this.titleEn,
-    required this.titleAr,
-    required this.total,
-    required this.chapters,
+    required this.parentId,
+    required this.count,
   });
 
   final String id;
-  final String titleEn;
-  final String titleAr;
-  final int total;
-  final List<HadithChapter> chapters;
-
-  int get count {
-    var n = 0;
-    for (final c in chapters) {
-      n += c.hadiths.length;
-    }
-    return n;
-  }
+  final String? parentId;
+  final int count;
 }
 
-/// Loads the six bundled hadith collections (assets/hadith/*.json),
-/// one book at a time, on demand.
-///
-/// File shape:
-/// `{"book": "bukhari", "title_en": "...", "title_ar": "...",
-/// "total": 7563, "chapters": [{"n": 1, "title_en": "...",
-/// "title_ar": "...", "hadiths": [{"n": 1, "ar": "...",
-/// "en": "... or null", "grade": "... or null",
-/// "ref": "Sahih al-Bukhari 1"}]}]}`
-///
-/// Like the translation repository, this never throws: a missing or
-/// invalid file just leaves that book unavailable, so the app never
-/// breaks over a hadith asset. Books load lazily — [loadBook] fetches
-/// one book; [loadAll] fetches all six (used before a search).
-class HadithRepository {
-  HadithRepository._();
-  static final HadithRepository instance = HadithRepository._();
+/// One word meaning from HadeethEnc's Arabic detail data.
+class HadithWordMeaning {
+  const HadithWordMeaning({required this.word, required this.meaning});
 
-  /// The six books, in the order the UI lists them.
-  static const List<String> bookIds = [
-    'bukhari',
-    'muslim',
-    'abudawud',
-    'tirmidhi',
-    'nasai',
-    'ibnmajah',
+  final String word;
+  final String meaning;
+}
+
+/// HadeethEnc text for one hadith in one language. The strings are
+/// bundled unchanged from HadeethEnc.
+class HadithEncText {
+  const HadithEncText({
+    required this.title,
+    required this.hadeeth,
+    required this.intro,
+    required this.attribution,
+    required this.grade,
+    required this.explanation,
+    required this.hints,
+    required this.reference,
+    required this.wordsMeanings,
+    required this.categories,
+    required this.translations,
+  });
+
+  final String title;
+  final String hadeeth;
+  final String intro;
+  final String attribution;
+  final String grade;
+  final String explanation;
+  final List<String> hints;
+  final String reference;
+  final List<HadithWordMeaning> wordsMeanings;
+  final List<String> categories;
+  final List<String> translations;
+}
+
+/// One row in a category page or search result.
+class HadithEncListItem {
+  const HadithEncListItem({
+    required this.id,
+    required this.title,
+    required this.arabicTitle,
+    required this.translations,
+    required this.hasSelectedTranslation,
+  });
+
+  final String id;
+  final String title;
+  final String arabicTitle;
+  final List<String> translations;
+  final bool hasSelectedTranslation;
+}
+
+/// Full detail for one hadith: Arabic always, plus the selected
+/// translation when HadeethEnc has it. [fallbackTranslation] is the
+/// English text shown only when the selected language is missing.
+class HadithEncDetail {
+  const HadithEncDetail({
+    required this.id,
+    required this.arabic,
+    required this.requestedLanguage,
+    required this.translation,
+    required this.fallbackTranslation,
+  });
+
+  final String id;
+  final HadithEncText arabic;
+  final String requestedLanguage;
+  final HadithEncText? translation;
+  final HadithEncText? fallbackTranslation;
+
+  bool get translationAvailable => translation != null;
+}
+
+/// Offline HadeethEnc repository.
+///
+/// Assets:
+/// - `assets/hadeethenc/meta.json` — languages, categories, counts,
+///   category-to-hadith mapping, source/version metadata.
+/// - `assets/hadeethenc/lang/<code>.json.gz` — one compressed file
+///   per HadeethEnc language with category titles and hadith texts.
+///
+/// Loading never throws: a missing or invalid asset leaves the
+/// Hadith section unavailable instead of breaking the app.
+class HadithEncRepository {
+  HadithEncRepository._();
+  static final HadithEncRepository instance = HadithEncRepository._();
+
+  static const int pageSize = 20;
+
+  bool _metaLoaded = false;
+  bool _metaAttempted = false;
+  Future<void>? _metaInFlight;
+
+  String sourceVersion = '';
+  int hadithCount = 0;
+  int categoryCount = 0;
+  int translationRecordCount = 0;
+
+  final List<HadithEncLanguage> _languages = [];
+  final Map<String, HadithEncCategory> _categories = {};
+  final Map<String, List<String>> _categoryHadiths = {};
+  final Map<String, String> _fallbackCategoryTitles = {};
+  final Map<String, Map<String, String>> _categoryTitles = {};
+  final Map<String, Map<String, HadithEncText>> _texts = {};
+  final Set<String> _languageAttempted = {};
+  final Map<String, Future<void>> _languageInFlight = {};
+
+  bool get metaLoaded => _metaLoaded;
+  List<HadithEncLanguage> get languages => List.unmodifiable(_languages);
+
+  List<HadithEncCategory> get rootCategories => [
+    for (final c in _categories.values)
+      if (c.parentId == null) c,
   ];
 
-  final Map<String, HadithBook> _books = {};
-  final Set<String> _attempted = {};
-  final Map<String, Future<void>> _inFlight = {};
+  List<HadithEncCategory> childrenOf(String categoryId) => [
+    for (final c in _categories.values)
+      if (c.parentId == categoryId) c,
+  ];
 
-  /// Loads one book via rootBundle. Never throws. A second call for
-  /// the same book is a no-op; concurrent calls share one load.
-  Future<void> loadBook(String id) {
-    if (_books.containsKey(id) || _attempted.contains(id)) {
+  HadithEncCategory? category(String id) => _categories[id];
+
+  List<String> hadithIdsForCategory(String categoryId) =>
+      _categoryHadiths[categoryId] ?? const [];
+
+  int pageCount(String categoryId, {int size = pageSize}) {
+    final total = hadithIdsForCategory(categoryId).length;
+    if (total == 0) return 0;
+    return (total + size - 1) ~/ size;
+  }
+
+  String categoryTitle(String categoryId, String languageCode) {
+    return _categoryTitles[languageCode]?[categoryId] ??
+        _fallbackCategoryTitles[categoryId] ??
+        _categoryTitles['ar']?[categoryId] ??
+        categoryId;
+  }
+
+  String languageName(String code) {
+    for (final l in _languages) {
+      if (l.code == code) return l.nativeName;
+    }
+    return code;
+  }
+
+  String defaultLanguageForApp(String appLanguage) =>
+      resolveLanguage(appLanguage, _languages.map((l) => l.code));
+
+  static String resolveLanguage(String appLanguage, Iterable<String> codes) {
+    final available = codes.toSet();
+    if (available.contains(appLanguage)) return appLanguage;
+    return 'en';
+  }
+
+  static List<String> pageSlice(
+    List<String> ids,
+    int page, {
+    int size = pageSize,
+  }) {
+    if (ids.isEmpty || size <= 0) return const [];
+    final safePage = page < 0 ? 0 : page;
+    final start = safePage * size;
+    if (start >= ids.length) return const [];
+    final end = start + size > ids.length ? ids.length : start + size;
+    return ids.sublist(start, end);
+  }
+
+  Future<void> loadMeta() {
+    if (_metaLoaded || _metaAttempted) return Future.value();
+    final inFlight = _metaInFlight;
+    if (inFlight != null) return inFlight;
+    final future = _loadMeta();
+    _metaInFlight = future;
+    return future;
+  }
+
+  Future<void> _loadMeta() async {
+    _metaAttempted = true;
+    try {
+      final raw = await rootBundle.loadString('assets/hadeethenc/meta.json');
+      _parseMeta(jsonDecode(raw) as Map<String, dynamic>);
+      _metaLoaded = true;
+    } catch (_) {
+      _metaLoaded = false;
+    } finally {
+      _metaInFlight = null;
+    }
+  }
+
+  Future<void> ensureLanguage(String code) async {
+    await loadMeta();
+    await _loadLanguage('ar');
+    if (code != 'ar') await _loadLanguage(code);
+    if (code != 'en') await _loadLanguage('en');
+  }
+
+  Future<void> _loadLanguage(String code) {
+    if (_texts.containsKey(code) || _languageAttempted.contains(code)) {
       return Future.value();
     }
-    return _inFlight.putIfAbsent(id, () async {
-      try {
-        final raw = await rootBundle.loadString('assets/hadith/$id.json');
-        final book = _parse(id, jsonDecode(raw) as Map<String, dynamic>);
-        if (book != null) _books[id] = book;
-      } catch (_) {
-        // Missing or invalid file: the book stays unavailable.
-      } finally {
-        _attempted.add(id);
-        _inFlight.remove(id);
-      }
-    });
+    final inFlight = _languageInFlight[code];
+    if (inFlight != null) return inFlight;
+    final future = _loadLanguageFile(code);
+    _languageInFlight[code] = future;
+    return future;
   }
 
-  /// Loads all six books, one at a time. Never throws.
-  Future<void> loadAll() async {
-    for (final id in bookIds) {
-      await loadBook(id);
+  Future<void> _loadLanguageFile(String code) async {
+    _languageAttempted.add(code);
+    try {
+      final data = await rootBundle.load(
+        'assets/hadeethenc/lang/$code.json.gz',
+      );
+      final bytes = GZipCodec().decode(data.buffer.asUint8List());
+      final json = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+      _parseLanguage(code, json);
+    } catch (_) {
+      // Leave the language unavailable; the UI shows a clean state.
+    } finally {
+      _languageInFlight.remove(code);
     }
   }
 
-  /// True once [loadBook] has loaded [id] successfully.
-  bool isLoaded(String id) => _books.containsKey(id);
+  Future<List<HadithEncListItem>> categoryPage(
+    String categoryId,
+    int page,
+    String languageCode,
+  ) async {
+    await ensureLanguage(languageCode);
+    final ids = pageSlice(hadithIdsForCategory(categoryId), page);
+    return [for (final id in ids) _listItem(id, languageCode)];
+  }
 
-  /// True when [id] can currently serve hadith — i.e. it has loaded
-  /// successfully. Call [loadBook] first; a book that failed to load
-  /// (missing/invalid file) is never available.
-  bool isAvailable(String id) => _books.containsKey(id);
-
-  /// True once a load of [id] has been attempted (success or failure).
-  /// Lets the UI tell "still loading" from "unavailable".
-  bool loadAttempted(String id) => _attempted.contains(id);
-
-  /// The loaded book, or null when it has not loaded (yet).
-  HadithBook? book(String id) => _books[id];
-
-  /// Loaded books, in [bookIds] order.
-  List<HadithBook> get books => [
-    for (final id in bookIds)
-      if (_books.containsKey(id)) _books[id]!,
-  ];
-
-  /// Searches the LOADED books for [query] (up to [limit] hits, in
-  /// book/chapter order). Arabic queries match diacritic-insensitively
-  /// (see [QuranRepository.normalizeArabic]); other queries match the
-  /// English translation case-insensitively. Arabic-only hadiths are
-  /// invisible to English queries. An empty query returns no hits.
-  List<Hadith> search(String query, {int limit = 100}) {
+  Future<List<HadithEncListItem>> search(
+    String query,
+    String languageCode, {
+    int limit = 100,
+  }) async {
     final q = query.trim();
     if (q.isEmpty) return const [];
-    final isArabic = RegExp(r'[\u0600-\u06FF]').hasMatch(q);
-    final nq = isArabic ? QuranRepository.normalizeArabic(q) : q.toLowerCase();
-    final hits = <Hadith>[];
-    for (final book in books) {
-      for (final chapter in book.chapters) {
-        for (final h in chapter.hadiths) {
-          final found = isArabic
-              ? h.normalizedArabic.contains(nq)
-              : (h.englishLower?.contains(nq) ?? false);
-          if (found) {
-            hits.add(h);
-            if (hits.length >= limit) return hits;
-          }
-        }
+    await ensureLanguage(languageCode);
+    final arabicQuery = QuranRepository.normalizeArabic(q);
+    final lowerQuery = q.toLowerCase();
+    final hits = <HadithEncListItem>[];
+    final arabic = _texts['ar'] ?? const <String, HadithEncText>{};
+    final selected = _texts[languageCode] ?? const <String, HadithEncText>{};
+    for (final entry in arabic.entries) {
+      final id = entry.key;
+      final ar = entry.value;
+      final tr = selected[id];
+      final matchesArabic =
+          arabicQuery.isNotEmpty &&
+          (QuranRepository.normalizeArabic(ar.title).contains(arabicQuery) ||
+              QuranRepository.normalizeArabic(ar.hadeeth)
+                  .contains(arabicQuery));
+      final matchesSelected =
+          tr != null &&
+          (tr.title.toLowerCase().contains(lowerQuery) ||
+              tr.hadeeth.toLowerCase().contains(lowerQuery) ||
+              tr.explanation.toLowerCase().contains(lowerQuery));
+      if (matchesArabic || matchesSelected) {
+        hits.add(_listItem(id, languageCode));
+        if (hits.length >= limit) break;
       }
     }
     return hits;
   }
 
-  /// Test-only loader: installs a hand-built book map so [search] is
-  /// unit-testable without Flutter asset loading.
-  @visibleForTesting
-  void loadForTest(String id, Map<String, dynamic> json) {
-    final book = _parse(id, json);
-    if (book != null) {
-      _books[id] = book;
-      _attempted.add(id);
+  Future<HadithEncDetail?> detail(String id, String languageCode) async {
+    await ensureLanguage(languageCode);
+    final arabic = _texts['ar']?[id];
+    if (arabic == null) return null;
+    final translation = languageCode == 'ar'
+        ? arabic
+        : _texts[languageCode]?[id];
+    final english = _texts['en'];
+    final fallback =
+        translation == null && languageCode != 'en' && english != null
+        ? english[id]
+        : null;
+    return HadithEncDetail(
+      id: id,
+      arabic: arabic,
+      requestedLanguage: languageCode,
+      translation: translation,
+      fallbackTranslation: fallback,
+    );
+  }
+
+  HadithEncListItem _listItem(String id, String languageCode) {
+    final arabic = _texts['ar']?[id];
+    final selected = languageCode == 'ar' ? arabic : _texts[languageCode]?[id];
+    final english = _texts['en']?[id];
+    final title = selected?.title.isNotEmpty == true
+        ? selected!.title
+        : (english?.title.isNotEmpty == true
+              ? english!.title
+              : (arabic?.title ?? id));
+    return HadithEncListItem(
+      id: id,
+      title: title,
+      arabicTitle: arabic?.title ?? '',
+      translations: arabic?.translations ?? const [],
+      hasSelectedTranslation: selected != null,
+    );
+  }
+
+  void _parseMeta(Map<String, dynamic> json) {
+    sourceVersion = (json['version'] as String?) ?? '';
+    hadithCount = (json['hadith_count'] as num?)?.toInt() ?? 0;
+    categoryCount = (json['category_count'] as num?)?.toInt() ?? 0;
+    translationRecordCount =
+        (json['translation_records'] as num?)?.toInt() ?? 0;
+    _languages
+      ..clear()
+      ..addAll([
+        for (final raw in (json['languages'] as List<dynamic>? ?? const []))
+          HadithEncLanguage(
+            code: ((raw as Map<String, dynamic>)['code'] as String?) ?? '',
+            nativeName: (raw['native'] as String?) ?? '',
+          ),
+      ]);
+    _categories.clear();
+    for (final raw in (json['categories'] as List<dynamic>? ?? const [])) {
+      final m = raw as Map<String, dynamic>;
+      final id = (m['id'] as String?) ?? '';
+      if (id.isEmpty) continue;
+      _categories[id] = HadithEncCategory(
+        id: id,
+        parentId: m['parent_id'] as String?,
+        count: (m['count'] as num?)?.toInt() ?? 0,
+      );
+    }
+    _categoryHadiths.clear();
+    final mapping =
+        (json['category_hadiths'] as Map<String, dynamic>?) ?? const {};
+    for (final e in mapping.entries) {
+      _categoryHadiths[e.key] = [
+        for (final id in (e.value as List<dynamic>? ?? const [])) '$id',
+      ];
+    }
+    _fallbackCategoryTitles.clear();
+    final fallback =
+        (json['fallback_category_titles'] as Map<String, dynamic>?) ?? const {};
+    for (final e in fallback.entries) {
+      _fallbackCategoryTitles[e.key] = '${e.value}';
     }
   }
 
-  /// Parses one book file. Returns null on any shape problem.
-  static HadithBook? _parse(String id, Map<String, dynamic> json) {
-    try {
-      final titleEn = json['title_en'] as String;
-      final titleAr = json['title_ar'] as String;
-      final total = (json['total'] as num).toInt();
-      final chapters = <HadithChapter>[];
-      for (final c in json['chapters'] as List<dynamic>) {
-        final cm = c as Map<String, dynamic>;
-        final chapterNo = (cm['n'] as num).toInt();
-        final hadiths = <Hadith>[];
-        for (final h in cm['hadiths'] as List<dynamic>) {
-          final hm = h as Map<String, dynamic>;
-          hadiths.add(
-            Hadith(
-              number: (hm['n'] as num).toInt(),
-              arabic: hm['ar'] as String,
-              english: hm['en'] as String?,
-              grade: hm['grade'] as String?,
-              ref: (hm['ref'] as String?) ?? '',
-              bookId: id,
-              chapter: chapterNo,
-            ),
-          );
-        }
-        chapters.add(
-          HadithChapter(
-            number: chapterNo,
-            titleEn: (cm['title_en'] as String?) ?? '',
-            titleAr: (cm['title_ar'] as String?) ?? '',
-            hadiths: hadiths,
+  void _parseLanguage(String code, Map<String, dynamic> json) {
+    final titles = <String, String>{};
+    final rawTitles =
+        (json['category_titles'] as Map<String, dynamic>?) ?? const {};
+    for (final e in rawTitles.entries) {
+      titles[e.key] = '${e.value}';
+    }
+    _categoryTitles[code] = titles;
+    final texts = <String, HadithEncText>{};
+    final rawHadiths = (json['hadiths'] as Map<String, dynamic>?) ?? const {};
+    for (final e in rawHadiths.entries) {
+      texts[e.key] = _parseText(e.value as Map<String, dynamic>);
+    }
+    _texts[code] = texts;
+  }
+
+  HadithEncText _parseText(Map<String, dynamic> m) {
+    String s(String key) => (m[key] as String?) ?? '';
+    List<String> strings(String key) => [
+      for (final v in (m[key] as List<dynamic>? ?? const [])) '$v',
+    ];
+    final words = <HadithWordMeaning>[];
+    for (final raw in (m['words_meanings'] as List<dynamic>? ?? const [])) {
+      if (raw is Map<String, dynamic>) {
+        final values = raw.values.map((v) => '$v').toList();
+        words.add(
+          HadithWordMeaning(
+            word:
+                (raw['word'] as String?) ??
+                (values.isNotEmpty ? values.first : ''),
+            meaning:
+                (raw['meaning'] as String?) ??
+                (values.length > 1 ? values[1] : ''),
           ),
         );
+      } else {
+        words.add(HadithWordMeaning(word: '$raw', meaning: ''));
       }
-      if (chapters.isEmpty) return null;
-      return HadithBook(
-        id: id,
-        titleEn: titleEn,
-        titleAr: titleAr,
-        total: total,
-        chapters: chapters,
-      );
-    } catch (_) {
-      return null;
+    }
+    return HadithEncText(
+      title: s('title'),
+      hadeeth: s('hadeeth'),
+      intro: s('intro'),
+      attribution: s('attribution'),
+      grade: s('grade'),
+      explanation: s('explanation'),
+      hints: strings('hints'),
+      reference: s('reference'),
+      wordsMeanings: words,
+      categories: strings('categories'),
+      translations: strings('translations'),
+    );
+  }
+
+  @visibleForTesting
+  void loadForTest(
+    Map<String, dynamic> meta,
+    Map<String, Map<String, dynamic>> languagePayloads,
+  ) {
+    _metaLoaded = true;
+    _metaAttempted = true;
+    _parseMeta(meta);
+    _texts.clear();
+    _categoryTitles.clear();
+    _languageAttempted.clear();
+    for (final e in languagePayloads.entries) {
+      _languageAttempted.add(e.key);
+      _parseLanguage(e.key, e.value);
     }
   }
 }

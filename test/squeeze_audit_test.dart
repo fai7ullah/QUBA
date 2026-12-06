@@ -57,7 +57,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// repeat range, the text-settings sheet, the surah picker, the
 /// mushaf jump dialog, the Juz list, the test-mode quiz + summary,
 /// onboarding's four steps, a Khatma plan, a note row, search
-/// results, and the Hadith chapter + hadith lists.
+/// results, and the HadeethEnc category, paging and detail lists.
 ///
 /// Harness note: screens are settled with BOUNDED pumping
 /// ([pumpFrames]), never pumpAndSettle — Home and Ramadan tick every
@@ -106,15 +106,116 @@ void main() {
     await QuranRepository.instance.load();
     await TranslationRepository.instance.load();
     await MushafData.instance.load();
-    // Pre-load Bukhari here (real async), NOT inside a testWidgets
-    // body: the Hadith screen starts the same load from initState
-    // inside the fake-async zone, and a load begun there can strand
-    // — its platform-channel Future never completes once that test's
-    // zone tears down, so a later await of the shared in-flight
-    // Future hangs forever (the full-file run stalled on exactly
-    // this, 2026-11-21). Loaded here, the Hadith test's loadBook is
-    // an instant no-op.
-    await HadithRepository.instance.loadBook('bukhari');
+    // Pre-load a small HadeethEnc data set here (real async), NOT
+    // inside a testWidgets body: the Hadith screen starts the same
+    // load from initState inside the fake-async zone, and a load
+    // begun there can strand. Loaded here, the Hadith screen's
+    // repository calls are instant no-ops.
+    HadithEncRepository.instance.loadForTest(
+      {
+        'version': 'API v1 retrieved 2026-12-06',
+        'hadith_count': 25,
+        'category_count': 2,
+        'translation_records': 26,
+        'languages': [
+          {'code': 'ar', 'native': 'العربية'},
+          {'code': 'en', 'native': 'English'},
+          {'code': 'ur', 'native': 'اردو'},
+        ],
+        'categories': [
+          {'id': '1', 'parent_id': null, 'count': 25},
+          {'id': '2', 'parent_id': '1', 'count': 1},
+        ],
+        'category_hadiths': {
+          '1': [for (var i = 1; i <= 25; i++) '$i'],
+          '2': ['1'],
+        },
+        'fallback_category_titles': {
+          '1': 'Faith and Worship with a very long category title',
+          '2': 'Intentions and sincerity in worship',
+        },
+      },
+      {
+        'ar': {
+          'category_titles': {
+            '1': 'الإيمان والعبادة بعنوان طويل جدا للاختبار',
+            '2': 'النية والإخلاص في العبادة',
+          },
+          'hadiths': {
+            for (var i = 1; i <= 25; i++)
+              '$i': {
+                'title': 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ $i',
+                'hadeeth':
+                    'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى $i',
+                'intro':
+                    'عَنْ عُمَرَ بْنِ الْخَطَّابِ رَضِيَ اللهُ عَنْهُ قَالَ:',
+                'attribution': 'متفق عليه',
+                'grade': 'صحيح',
+                'explanation':
+                    'شرح عربي طويل للاختبار حتى يظهر النص كاملا دون ضغط أو قص.',
+                'hints': [
+                  'فائدة أولى طويلة للاختبار.',
+                  'فائدة ثانية للاختبار.',
+                ],
+                'reference': 'صحيح البخاري (1).',
+                'words_meanings': [
+                  {'word': 'النية', 'meaning': 'القصد'},
+                ],
+                'categories': ['1'],
+                'translations': ['ar', 'en'],
+              },
+          },
+        },
+        'en': {
+          'category_titles': {
+            '1': 'Faith and Worship with a very long category title',
+            '2': 'Intentions and sincerity in worship',
+          },
+          'hadiths': {
+            for (var i = 1; i <= 25; i++)
+              '$i': {
+                'title':
+                    'Actions are but by intentions with a long translated title $i',
+                'hadeeth':
+                    'Actions are but by intentions, and every person shall have only that which he intended. $i',
+                'intro': 'Umar ibn al-Khattab reported:',
+                'attribution': 'Agreed upon',
+                'grade': 'Sahih',
+                'explanation': 'A long English explanation used only to prove the detail screen wraps cleanly at narrow widths.',
+                'hints': [
+                  'The first benefit is written long enough to wrap.',
+                  'The second benefit also wraps cleanly.',
+                ],
+                'reference': '',
+                'words_meanings': [],
+                'categories': ['1'],
+                'translations': ['ar', 'en'],
+              },
+          },
+        },
+        'ur': {
+          'category_titles': {
+            '1': 'ایمان اور عبادت کا طویل عنوان',
+            '2': 'نیت اور اخلاص',
+          },
+          'hadiths': {
+            '1': {
+              'title': 'اعمال کا دارومدار نیتوں پر ہے',
+              'hadeeth': 'اعمال کا دارومدار نیتوں پر ہے۔',
+              'intro': 'عمر بن خطاب سے روایت ہے:',
+              'attribution': 'متفق علیہ',
+              'grade': 'صحیح',
+              'explanation': 'اردو شرح۔',
+              'hints': ['پہلا فائدہ۔'],
+              'reference': '',
+              'words_meanings': [],
+              'categories': ['1'],
+              'translations': ['ar', 'en', 'ur'],
+            },
+          },
+        },
+      },
+    );
     // Today counts as a reading day, so the Home streak chip (and the
     // Khatma streak card) render in every Home/Khatma pump.
     appState.recordReadingDay();
@@ -645,28 +746,23 @@ void main() {
     expectNoErrors();
   });
 
-  testWidgets('Hadith chapters and hadith list fit at 320px', (tester) async {
-    final repo = HadithRepository.instance;
-    // runAsync is REQUIRED here: loadBook awaits a platform-channel
-    // asset load, and a bare await inside testWidgets never
-    // completes — the fake-async zone only advances on pump, so the
-    // test hung for the full 10-minute timeout (caught 2026-11-21).
-    await tester.runAsync(() => repo.loadBook('bukhari'));
+  testWidgets('HadeethEnc category, paging and detail fit at 320px', (
+    tester,
+  ) async {
     await pumpScreen(
       tester,
       const HadithScreen(),
       size: const Size(320, 568),
       lang: 'en',
     );
-    final book = repo.book('bukhari')!;
-    await tester.tap(find.text(book.titleEn));
+    await tester.tap(
+      find.text('Faith and Worship with a very long category title'),
+    );
     await pumpFrames(tester);
     await scrollThrough(tester);
-    final chapter = book.chapters.first;
-    final chapterTitle = chapter.titleEn.isNotEmpty
-        ? chapter.titleEn
-        : trf('hadith_chapter_n', {'n': chapter.number});
-    await tester.tap(find.text(chapterTitle));
+    await tester.tap(
+      find.text('Actions are but by intentions with a long translated title 1'),
+    );
     await pumpFrames(tester);
     await scrollThrough(tester);
     expectNoErrors();

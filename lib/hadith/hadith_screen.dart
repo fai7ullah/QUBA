@@ -2,20 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../data.dart';
+import '../app_state.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'hadith_repo.dart';
 
-/// Hadith library: the six authentic collections, browsable by book and
-/// chapter, searchable in Arabic or English.
-///
-/// Books load lazily — the list shows the six well-known titles at
-/// once, and each book's chapters load when it is first opened (or when
-/// a search needs every book). A book whose file is missing or invalid
-/// simply reports itself unavailable; the rest of the library keeps
-/// working.
+/// Translated Hadith from HadeethEnc: category-first browsing,
+/// search, clean paging, and a detail view with Arabic text plus
+/// the selected HadeethEnc translation unchanged.
 class HadithScreen extends StatefulWidget {
   const HadithScreen({super.key});
 
@@ -23,31 +18,19 @@ class HadithScreen extends StatefulWidget {
   State<HadithScreen> createState() => _HadithScreenState();
 }
 
-/// Canonical display names for the six books, shown in the list before
-/// a book's file has loaded (the file's own titles take over after).
-/// (English title, Arabic title.)
-const Map<String, (String, String)> _knownBooks = {
-  'bukhari': ('Sahih al-Bukhari', 'صحيح البخاري'),
-  'muslim': ('Sahih Muslim', 'صحيح مسلم'),
-  'abudawud': ('Sunan Abi Dawud', 'سنن أبي داود'),
-  'tirmidhi': ('Jami at-Tirmidhi', 'جامع الترمذي'),
-  'nasai': ('Sunan an-Nasai', 'سنن النسائي'),
-  'ibnmajah': ('Sunan Ibn Majah', 'سنن ابن ماجه'),
-};
-
 class _HadithScreenState extends State<HadithScreen> {
   final _searchController = TextEditingController();
   Timer? _debounce;
-  int _searchGen = 0;
+  bool _loading = true;
+  String _languageCode = 'en';
+  List<HadithEncListItem>? _results;
 
-  bool _searching = false;
-  List<Hadith>? _results;
-  String? _loadingBook;
+  HadithEncRepository get _repo => HadithEncRepository.instance;
 
   @override
   void initState() {
     super.initState();
-    _loadBooksInBackground();
+    _load();
   }
 
   @override
@@ -57,66 +40,57 @@ class _HadithScreenState extends State<HadithScreen> {
     super.dispose();
   }
 
-  /// Loads the six books one at a time in the background so the list
-  /// fills in with counts as each file parses. Tapping a book never
-  /// waits on this: [_openBook] loads that book directly (the
-  /// repository shares one in-flight load per book).
-  Future<void> _loadBooksInBackground() async {
-    final repo = HadithRepository.instance;
-    for (final id in HadithRepository.bookIds) {
-      await repo.loadBook(id);
-      if (!mounted) return;
-      setState(() {});
-    }
+  Future<void> _load() async {
+    await _repo.loadMeta();
+    _languageCode = _repo.defaultLanguageForApp(appState.lang);
+    await _repo.ensureLanguage(_languageCode);
+    if (!mounted) return;
+    setState(() => _loading = false);
   }
 
-  void _onQueryChanged(String query) {
-    _debounce?.cancel();
-    _debounce = Timer(
-      const Duration(milliseconds: 400),
-      () => _runSearch(query),
-    );
-  }
-
-  Future<void> _runSearch(String query) async {
-    final q = query.trim();
-    if (q.isEmpty) {
-      setState(() {
-        _results = null;
-        _searching = false;
-      });
-      return;
-    }
-    final gen = ++_searchGen;
-    setState(() => _searching = true);
-    // Search needs every book loaded; this is a no-op for books that
-    // are already in memory.
-    await HadithRepository.instance.loadAll();
-    if (!mounted || gen != _searchGen) return;
+  Future<void> _changeLanguage(String? code) async {
+    if (code == null || code == _languageCode) return;
     setState(() {
-      _results = HadithRepository.instance.search(q);
-      _searching = false;
+      _languageCode = code;
+      _loading = true;
+      _results = null;
+      _searchController.clear();
+    });
+    await _repo.ensureLanguage(code);
+    if (!mounted) return;
+    setState(() => _loading = false);
+  }
+
+  void _onSearchChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () async {
+      final q = value.trim();
+      if (q.isEmpty) {
+        if (mounted) setState(() => _results = null);
+        return;
+      }
+      final results = await _repo.search(q, _languageCode);
+      if (!mounted) return;
+      setState(() => _results = results);
     });
   }
 
-  Future<void> _openBook(String id) async {
-    final repo = HadithRepository.instance;
-    if (!repo.isLoaded(id)) {
-      setState(() => _loadingBook = id);
-      await repo.loadBook(id);
-      if (!mounted) return;
-      setState(() => _loadingBook = null);
-    }
-    final book = repo.book(id);
-    if (!mounted) return;
-    if (book == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr('hadith_unavailable'))));
-      return;
-    }
-    await Navigator.of(context).push(
+  void _openCategory(String categoryId) {
+    Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => _HadithChaptersScreen(book: book),
+        builder: (_) => _HadithCategoryScreen(
+          categoryId: categoryId,
+          languageCode: _languageCode,
+        ),
+      ),
+    );
+  }
+
+  void _openDetail(String id) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            _HadithDetailScreen(id: id, languageCode: _languageCode),
       ),
     );
   }
@@ -124,458 +98,500 @@ class _HadithScreenState extends State<HadithScreen> {
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
-    final searching = _searchController.text.trim().isNotEmpty;
     return Scaffold(
       body: QubaBackground(
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TitleRow(
-                  title: tr('hadith_title'),
-                  subtitle: tr('hadith_subtitle'),
-                ),
-                const SizedBox(height: 16),
-                QubaSearchField(
-                  controller: _searchController,
-                  hint: tr('hadith_search_hint'),
-                  onChanged: _onQueryChanged,
-                  onSubmitted: _runSearch,
-                ),
-                const SizedBox(height: 16),
-                if (_searching)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 24),
-                    child: Column(
-                      children: [
-                        const CircularProgressIndicator(),
-                        const SizedBox(height: 12),
-                        Text(
-                          tr('hadith_loading'),
-                          style: TextStyle(fontSize: 14, color: p.muted),
-                        ),
-                      ],
-                    ),
-                  )
-                else if (searching)
-                  Expanded(child: _searchResults(p))
-                else
-                  Expanded(child: _bookList(p)),
-              ],
-            ),
+          child: ListView(
+            primary: false,
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 120),
+            children: [
+              TitleRow(
+                title: tr('hadith_title'),
+                subtitle: tr('hadith_subtitle'),
+              ),
+              const SizedBox(height: 16),
+              _languageCard(p),
+              const SizedBox(height: 12),
+              QubaSearchField(
+                controller: _searchController,
+                hint: tr('hadith_search_hint'),
+                onChanged: _onSearchChanged,
+              ),
+              const SizedBox(height: 12),
+              _creditCard(p),
+              const SizedBox(height: 18),
+              if (_loading)
+                _loadingCard(p)
+              else if (!_repo.metaLoaded)
+                _messageCard(p, tr('hadith_unavailable'), '')
+              else if (_results != null)
+                _resultsSection(p)
+              else
+                _categoriesSection(p),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _searchResults(QubaPalette p) {
-    final results = _results;
-    if (results == null) {
-      // Query typed but no search has completed yet.
-      return Center(
-        child: Text(
-          tr('hadith_search_empty'),
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 14.5, color: p.muted, height: 1.5),
-        ),
-      );
-    }
-    if (results.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                tr('hadith_no_results'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: p.ink,
-                ),
+  Widget _languageCard(QubaPalette p) {
+    return GlassCard(
+      radius: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Row(
+        children: [
+          Icon(Icons.language_rounded, color: p.emerald),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              tr('hadith_language'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+                color: p.ink,
               ),
-              const SizedBox(height: 8),
-              Text(
-                tr('hadith_no_results_body'),
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: p.muted, height: 1.5),
-              ),
-            ],
+            ),
           ),
-        ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                isExpanded: true,
+                value: _repo.languages.any((l) => l.code == _languageCode)
+                    ? _languageCode
+                    : null,
+                items: [
+                  for (final l in _repo.languages)
+                    DropdownMenuItem<String>(
+                      value: l.code,
+                      child: Text(
+                        '${l.nativeName} (${l.code})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: _loading ? null : _changeLanguage,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _creditCard(QubaPalette p) {
+    return GlassCard(
+      radius: 18,
+      padding: const EdgeInsets.all(14),
+      child: Text(
+        trf('hadith_credit', {'version': _repo.sourceVersion}),
+        style: TextStyle(fontSize: 13, height: 1.45, color: p.muted),
+      ),
+    );
+  }
+
+  Widget _loadingCard(QubaPalette p) {
+    return GlassCard(
+      radius: 20,
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        children: [
+          const SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2.4),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              tr('hadith_loading'),
+              style: TextStyle(fontSize: 15, color: p.ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _messageCard(QubaPalette p, String title, String body) {
+    return GlassCard(
+      radius: 20,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: p.ink,
+            ),
+          ),
+          if (body.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(body, style: TextStyle(fontSize: 14, color: p.muted)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _categoriesSection(QubaPalette p) {
+    final roots = _repo.rootCategories;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionLabel(tr('hadith_categories')),
+        const SizedBox(height: 10),
+        for (final c in roots) ...[
+          _categoryCard(p, c),
+          const SizedBox(height: 10),
+        ],
+      ],
+    );
+  }
+
+  Widget _categoryCard(QubaPalette p, HadithEncCategory category) {
+    return GlassCard(
+      radius: 20,
+      padding: const EdgeInsets.all(16),
+      onTap: () => _openCategory(category.id),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _repo.categoryTitle(category.id, _languageCode),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w700,
+                    color: p.ink,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  trf('hadith_count', {'n': category.count}),
+                  style: TextStyle(fontSize: 13.5, color: p.muted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Icon(Icons.chevron_right_rounded, color: p.muted),
+        ],
+      ),
+    );
+  }
+
+  Widget _resultsSection(QubaPalette p) {
+    final results = _results ?? const <HadithEncListItem>[];
+    if (results.isEmpty) {
+      return _messageCard(
+        p,
+        tr('hadith_no_results'),
+        tr('hadith_no_results_body'),
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          trf('hadith_results', {'n': results.length}),
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: p.muted,
+        SectionLabel(trf('hadith_results', {'n': results.length})),
+        const SizedBox(height: 10),
+        for (final item in results) ...[
+          _HadithListCard(
+            item: item,
+            languageCode: _languageCode,
+            onTap: () => _openDetail(item.id),
           ),
-        ),
-        const SizedBox(height: 8),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.only(bottom: 28),
-            itemCount: results.length,
-            itemBuilder: (context, i) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _HadithCard(hadith: results[i]),
-            ),
-          ),
-        ),
+          const SizedBox(height: 10),
+        ],
       ],
     );
   }
-
-  Widget _bookList(QubaPalette p) {
-    final repo = HadithRepository.instance;
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 28),
-      itemCount: HadithRepository.bookIds.length,
-      itemBuilder: (context, i) {
-        final id = HadithRepository.bookIds[i];
-        final book = repo.book(id);
-        final known = _knownBooks[id]!;
-        final titleEn = book?.titleEn ?? known.$1;
-        final titleAr = book?.titleAr ?? known.$2;
-        final loading = _loadingBook == id;
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: GlassCard(
-            onTap: () => _openBook(id),
-            child: Row(
-              children: [
-                RosetteNumber(number: i + 1, size: 46),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        titleEn,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w800,
-                          color: p.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        titleAr,
-                        textDirection: TextDirection.rtl,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'AmiriQuran',
-                          fontSize: 16,
-                          color: p.muted,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      if (book != null)
-                        Text(
-                          trf('hadith_count', {'n': book.total}),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: p.emerald,
-                          ),
-                        )
-                      else if (repo.loadAttempted(id))
-                        Text(
-                          tr('hadith_unavailable'),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: p.muted,
-                          ),
-                        )
-                      else
-                        Text(
-                          tr('hadith_loading'),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: p.muted,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (loading)
-                  const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else
-                  Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    size: 16,
-                    color: p.muted,
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
-/// Chapter list for one book. Private: only [HadithScreen] pushes it.
-class _HadithChaptersScreen extends StatelessWidget {
-  const _HadithChaptersScreen({required this.book});
-  final HadithBook book;
+class _HadithCategoryScreen extends StatefulWidget {
+  const _HadithCategoryScreen({
+    required this.categoryId,
+    required this.languageCode,
+  });
+
+  final String categoryId;
+  final String languageCode;
+
+  @override
+  State<_HadithCategoryScreen> createState() => _HadithCategoryScreenState();
+}
+
+class _HadithCategoryScreenState extends State<_HadithCategoryScreen> {
+  int _page = 0;
+  bool _loading = true;
+  List<HadithEncListItem> _items = const [];
+
+  HadithEncRepository get _repo => HadithEncRepository.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPage();
+  }
+
+  Future<void> _loadPage() async {
+    setState(() => _loading = true);
+    final items = await _repo.categoryPage(
+      widget.categoryId,
+      _page,
+      widget.languageCode,
+    );
+    if (!mounted) return;
+    setState(() {
+      _items = items;
+      _loading = false;
+    });
+  }
+
+  void _openCategory(String categoryId) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => _HadithCategoryScreen(
+          categoryId: categoryId,
+          languageCode: widget.languageCode,
+        ),
+      ),
+    );
+  }
+
+  void _openDetail(String id) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            _HadithDetailScreen(id: id, languageCode: widget.languageCode),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
+    final category = _repo.category(widget.categoryId);
+    final children = _repo.childrenOf(widget.categoryId);
+    final totalPages = _repo.pageCount(widget.categoryId);
     return Scaffold(
       body: QubaBackground(
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TitleRow(
-                  title: book.titleEn,
-                  subtitle: trf('hadith_count', {'n': book.total}),
+          child: ListView(
+            primary: false,
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 120),
+            children: [
+              TitleRow(
+                title: _repo.categoryTitle(
+                  widget.categoryId,
+                  widget.languageCode,
                 ),
-                const SizedBox(height: 16),
-                SectionLabel(tr('hadith_chapters')),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 28),
-                    itemCount: book.chapters.length,
-                    itemBuilder: (context, i) {
-                      final chapter = book.chapters[i];
-                      final title = chapter.titleEn.isNotEmpty
-                          ? chapter.titleEn
-                          : trf('hadith_chapter_n', {'n': chapter.number});
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: GlassCard(
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => _HadithListScreen(
-                                book: book,
-                                chapter: chapter,
-                              ),
+                subtitle: category == null
+                    ? null
+                    : trf('hadith_count', {'n': category.count}),
+              ),
+              if (children.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                SectionLabel(tr('hadith_subcategories')),
+                const SizedBox(height: 10),
+                for (final child in children) ...[
+                  GlassCard(
+                    radius: 18,
+                    padding: const EdgeInsets.all(14),
+                    onTap: () => _openCategory(child.id),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _repo.categoryTitle(child.id, widget.languageCode),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: p.ink,
                             ),
                           ),
-                          child: Row(
-                            children: [
-                              RosetteNumber(number: chapter.number, size: 42),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 15.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: p.ink,
-                                      ),
-                                    ),
-                                    if (chapter.titleAr.isNotEmpty) ...[
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        chapter.titleAr,
-                                        textDirection: TextDirection.rtl,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontFamily: 'AmiriQuran',
-                                          fontSize: 15,
-                                          color: p.muted,
-                                        ),
-                                      ),
-                                    ],
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      trf('hadith_count', {
-                                        'n': chapter.hadiths.length,
-                                      }),
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: p.emerald,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Icon(
-                                Icons.arrow_forward_ios_rounded,
-                                size: 16,
-                                color: p.muted,
-                              ),
-                            ],
-                          ),
                         ),
-                      );
-                    },
+                        const SizedBox(width: 8),
+                        Text(
+                          trf('hadith_count', {'n': child.count}),
+                          style: TextStyle(fontSize: 13, color: p.muted),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(Icons.chevron_right_rounded, color: p.muted),
+                      ],
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                ],
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Hadith list for one chapter. Private: only [_HadithChaptersScreen]
-/// pushes it.
-class _HadithListScreen extends StatelessWidget {
-  const _HadithListScreen({required this.book, required this.chapter});
-  final HadithBook book;
-  final HadithChapter chapter;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = chapter.titleEn.isNotEmpty
-        ? chapter.titleEn
-        : trf('hadith_chapter_n', {'n': chapter.number});
-    return Scaffold(
-      body: QubaBackground(
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TitleRow(title: title, subtitle: book.titleEn),
-                const SizedBox(height: 16),
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 28),
-                    itemCount: chapter.hadiths.length,
-                    itemBuilder: (context, i) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _HadithCard(hadith: chapter.hadiths[i]),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// One hadith: Arabic matn (RTL) + English when present + grade chip +
-/// reference. Shared by the chapter list and the search results.
-class _HadithCard extends StatelessWidget {
-  const _HadithCard({required this.hadith});
-  final Hadith hadith;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = QubaPalette.of(context);
-    final arabicFont = QuranRepository.instance.arabicFontFamily;
-    return GlassCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  hadith.ref,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: p.gold,
-                  ),
-                ),
-              ),
-              if (hadith.grade != null) ...[
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: p.activeFill,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: p.gold.withValues(alpha: 0.5)),
-                    ),
-                    child: Text(
-                      // Grades carry a scholar attribution in
-                      // parentheses ("Sahih (Al-Albani)", sometimes a
-                      // much longer name); the chip shows only the
-                      // short verdict, like the mini-player's short
-                      // reciter names (build-12).
-                      hadith.grade!.split(' (').first,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: p.activeText,
+              const SizedBox(height: 18),
+              SectionLabel(tr('hadith_title')),
+              const SizedBox(height: 10),
+              if (_loading)
+                GlassCard(
+                  radius: 20,
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
+                    children: [
+                      const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.4),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(tr('hadith_loading'))),
+                    ],
                   ),
-                ),
+                )
+              else if (_items.isEmpty)
+                GlassCard(
+                  radius: 20,
+                  padding: const EdgeInsets.all(18),
+                  child: Text(tr('hadith_no_results')),
+                )
+              else ...[
+                for (final item in _items) ...[
+                  _HadithListCard(
+                    item: item,
+                    languageCode: widget.languageCode,
+                    onTap: () => _openDetail(item.id),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (totalPages > 1) _pagingControls(p, totalPages),
               ],
             ],
           ),
-          const SizedBox(height: 10),
+        ),
+      ),
+    );
+  }
+
+  Widget _pagingControls(QubaPalette p, int totalPages) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: _page <= 0
+                  ? null
+                  : () {
+                      setState(() => _page--);
+                      _loadPage();
+                    },
+              child: Text(
+                tr('hadith_previous'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              trf('hadith_page', {'page': _page + 1, 'total': totalPages}),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: p.ink,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FilledButton(
+              onPressed: _page >= totalPages - 1
+                  ? null
+                  : () {
+                      setState(() => _page++);
+                      _loadPage();
+                    },
+              child: Text(
+                tr('hadith_next'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HadithListCard extends StatelessWidget {
+  const _HadithListCard({
+    required this.item,
+    required this.languageCode,
+    required this.onTap,
+  });
+
+  final HadithEncListItem item;
+  final String languageCode;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = QubaPalette.of(context);
+    final repo = HadithEncRepository.instance;
+    return GlassCard(
+      radius: 20,
+      padding: const EdgeInsets.all(16),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Text(
-            hadith.arabic,
-            textDirection: TextDirection.rtl,
-            textAlign: TextAlign.right,
+            item.title,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontFamily: arabicFont,
-              fontSize: 22,
-              height: 1.9,
+              fontSize: 16,
+              height: 1.4,
+              fontWeight: FontWeight.w700,
               color: p.ink,
             ),
           ),
-          if (hadith.english != null) ...[
-            const SizedBox(height: 12),
-            GoldDivider(),
-            const SizedBox(height: 12),
-            Text(
-              hadith.english!,
-              style: TextStyle(fontSize: 14.5, color: p.muted, height: 1.55),
+          if (item.arabicTitle.isNotEmpty &&
+              item.arabicTitle != item.title) ...[
+            const SizedBox(height: 8),
+            Directionality(
+              textDirection: TextDirection.rtl,
+              child: Text(
+                item.arabicTitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 15, height: 1.5, color: p.muted),
+              ),
             ),
-          ] else ...[
+          ],
+          if (!item.hasSelectedTranslation) ...[
             const SizedBox(height: 8),
             Text(
-              tr('hadith_arabic_only'),
+              trf('hadith_unavailable_lang', {
+                'language': repo.languageName(languageCode),
+              }),
               style: TextStyle(
-                fontSize: 12.5,
-                fontStyle: FontStyle.italic,
-                color: p.muted,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: p.gold,
               ),
             ),
           ],
@@ -583,4 +599,317 @@ class _HadithCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _HadithDetailScreen extends StatefulWidget {
+  const _HadithDetailScreen({required this.id, required this.languageCode});
+
+  final String id;
+  final String languageCode;
+
+  @override
+  State<_HadithDetailScreen> createState() => _HadithDetailScreenState();
+}
+
+class _HadithDetailScreenState extends State<_HadithDetailScreen> {
+  HadithEncDetail? _detail;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final detail = await HadithEncRepository.instance.detail(
+      widget.id,
+      widget.languageCode,
+    );
+    if (!mounted) return;
+    setState(() {
+      _detail = detail;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = QubaPalette.of(context);
+    final detail = _detail;
+    return Scaffold(
+      body: QubaBackground(
+        child: SafeArea(
+          child: ListView(
+            primary: false,
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 120),
+            children: [
+              TitleRow(
+                title: tr('hadith_title'),
+                subtitle: tr('hadith_subtitle'),
+              ),
+              const SizedBox(height: 16),
+              if (_loading)
+                GlassCard(
+                  radius: 20,
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
+                    children: [
+                      const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.4),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(tr('hadith_loading'))),
+                    ],
+                  ),
+                )
+              else if (detail == null)
+                GlassCard(
+                  radius: 20,
+                  padding: const EdgeInsets.all(18),
+                  child: Text(tr('hadith_unavailable')),
+                )
+              else
+                ..._detailSections(p, detail),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _detailSections(QubaPalette p, HadithEncDetail detail) {
+    final repo = HadithEncRepository.instance;
+    final translation = detail.translation;
+    final fallback = detail.fallbackTranslation;
+    final shownTranslation = translation ?? fallback;
+    final shownLanguage = translation != null ? widget.languageCode : 'en';
+    final explanation = shownTranslation?.explanation.isNotEmpty == true
+        ? shownTranslation!.explanation
+        : detail.arabic.explanation;
+    final hints = shownTranslation?.hints.isNotEmpty == true
+        ? shownTranslation!.hints
+        : detail.arabic.hints;
+    return [
+      _textCard(
+        p,
+        tr('hadith_arabic_text'),
+        detail.arabic.hadeeth,
+        rtl: true,
+        arabic: true,
+      ),
+      if (detail.arabic.intro.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        _textCard(p, tr('hadith_intro'), detail.arabic.intro, rtl: true),
+      ],
+      const SizedBox(height: 12),
+      if (translation != null)
+        _textCard(
+          p,
+          '${tr('hadith_translation')} — ${repo.languageName(widget.languageCode)}',
+          translation.hadeeth,
+          rtl: _isRtl(widget.languageCode),
+        )
+      else ...[
+        GlassCard(
+          radius: 20,
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            trf('hadith_unavailable_lang', {
+              'language': repo.languageName(widget.languageCode),
+            }),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: p.ink,
+            ),
+          ),
+        ),
+        if (fallback != null) ...[
+          const SizedBox(height: 12),
+          _textCard(
+            p,
+            '${tr('hadith_translation')} — ${repo.languageName('en')}',
+            fallback.hadeeth,
+            rtl: false,
+          ),
+        ],
+      ],
+      const SizedBox(height: 12),
+      _sourceCard(p, detail, shownTranslation),
+      if (explanation.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        _textCard(
+          p,
+          tr('hadith_explanation'),
+          explanation,
+          rtl: shownTranslation == null || _isRtl(shownLanguage),
+        ),
+      ],
+      if (hints.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        _hintsCard(
+          p,
+          hints,
+          rtl: shownTranslation == null || _isRtl(shownLanguage),
+        ),
+      ],
+      if (detail.arabic.wordsMeanings.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        _wordsCard(p, detail.arabic.wordsMeanings),
+      ],
+      const SizedBox(height: 12),
+      GlassCard(
+        radius: 18,
+        padding: const EdgeInsets.all(14),
+        child: Text(
+          trf('hadith_credit', {'version': repo.sourceVersion}),
+          style: TextStyle(fontSize: 13, height: 1.45, color: p.muted),
+        ),
+      ),
+    ];
+  }
+
+  Widget _textCard(
+    QubaPalette p,
+    String label,
+    String text, {
+    required bool rtl,
+    bool arabic = false,
+  }) {
+    return GlassCard(
+      radius: 20,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel(label),
+          const SizedBox(height: 10),
+          Directionality(
+            textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: arabic ? 23 : 16.5,
+                height: arabic ? 1.9 : 1.6,
+                color: p.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sourceCard(
+    QubaPalette p,
+    HadithEncDetail detail,
+    HadithEncText? shownTranslation,
+  ) {
+    final attribution = shownTranslation?.attribution.isNotEmpty == true
+        ? shownTranslation!.attribution
+        : detail.arabic.attribution;
+    final grade = shownTranslation?.grade.isNotEmpty == true
+        ? shownTranslation!.grade
+        : detail.arabic.grade;
+    return GlassCard(
+      radius: 20,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (attribution.isNotEmpty)
+            _labelValue(p, tr('hadith_source'), attribution),
+          if (grade.isNotEmpty) ...[
+            if (attribution.isNotEmpty) const SizedBox(height: 10),
+            _labelValue(p, tr('hadith_grade'), grade),
+          ],
+          if (detail.arabic.reference.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _labelValue(
+              p,
+              tr('hadith_reference'),
+              detail.arabic.reference,
+              rtl: true,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _labelValue(
+    QubaPalette p,
+    String label,
+    String value, {
+    bool rtl = false,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionLabel(label),
+        const SizedBox(height: 6),
+        Directionality(
+          textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+          child: Text(
+            value,
+            style: TextStyle(fontSize: 15.5, height: 1.55, color: p.ink),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _hintsCard(QubaPalette p, List<String> hints, {required bool rtl}) {
+    return GlassCard(
+      radius: 20,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel(tr('hadith_benefits')),
+          const SizedBox(height: 10),
+          for (final hint in hints) ...[
+            Directionality(
+              textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+              child: Text(
+                '• $hint',
+                style: TextStyle(fontSize: 15.5, height: 1.55, color: p.ink),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _wordsCard(QubaPalette p, List<HadithWordMeaning> words) {
+    return GlassCard(
+      radius: 20,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionLabel(tr('hadith_words')),
+          const SizedBox(height: 10),
+          for (final w in words) ...[
+            Directionality(
+              textDirection: TextDirection.rtl,
+              child: Text(
+                w.meaning.isEmpty ? w.word : '${w.word} — ${w.meaning}',
+                style: TextStyle(fontSize: 15.5, height: 1.55, color: p.ink),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
+  }
+
+  bool _isRtl(String code) =>
+      const {'ar', 'ur', 'fa', 'ps', 'prs', 'ug'}.contains(code);
 }

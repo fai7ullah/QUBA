@@ -13,7 +13,7 @@ import '../rate_service.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// Home — QUBA header, Next Prayer glass card, gold divider, prayer
+/// Home — QUBA header, Next Prayer card, gold divider, prayer
 /// schedule, Continue Reading. Feature chips and the daily card follow
 /// below the fold.
 class HomeScreen extends StatefulWidget {
@@ -225,7 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   painter: _RingPainter(
                     fraction: fraction,
                     dark: p.dark,
-                    color: p.dark ? p.activeText : const Color(0xFF7FC4FF),
+                    color: p.dark ? p.activeText : const Color(0xFF2E9E63),
                   ),
                   child: Center(
                     child: Directionality(
@@ -340,10 +340,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               verseLine,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 15.5,
-                                color: soft,
-                              ),
+                              style: TextStyle(fontSize: 15.5, color: soft),
                             ),
                         ],
                       ),
@@ -379,21 +376,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   : const Color(0xFFE1E9E4),
                               color: p.dark
                                   ? p.activeText
-                                  : const Color(0xFF7FC4FF),
-                            ),
-                          ),
-                          Positioned(
-                            top: 1,
-                            left: 2,
-                            right: 2,
-                            height: 3,
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(2),
-                                  color: Colors.white.withValues(alpha: 0.45),
-                                ),
-                              ),
+                                  : const Color(0xFF2E9E63),
                             ),
                           ),
                         ],
@@ -421,85 +404,48 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-
 }
 
-/// Glossy "Next Prayer" label pill: green gradient, bright rim, and a
-/// specular highlight behind the text.
+/// Solid "Next Prayer" label pill: emerald fill, gold border.
 class _GlossyPill extends StatelessWidget {
   const _GlossyPill();
 
   @override
   Widget build(BuildContext context) {
+    final p = QubaPalette.of(context);
     return Container(
       decoration: BoxDecoration(
+        color: p.emerald,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.75), width: 1.4),
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF5FB8FF), Color(0xFF0E8A43), Color(0xFF0B3D91)],
-          stops: [0, 0.55, 1],
-        ),
+        border: Border.all(color: p.gold, width: 1.4),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF7FC4FF).withValues(alpha: 0.38),
-            blurRadius: 14,
+            color: p.shadow,
+            blurRadius: 12,
             offset: const Offset(0, 5),
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(21),
-        child: Stack(
-          children: [
-            Positioned(
-              top: 1,
-              left: 10,
-              right: 10,
-              height: 15,
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.white.withValues(alpha: 0.55),
-                        Colors.white.withValues(alpha: 0),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 7),
-              child: Text(
-                tr('next_prayer'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  shadows: [
-                    Shadow(color: Color(0x40000000), offset: Offset(0, 1), blurRadius: 2),
-                  ],
-                ),
-              ),
-            ),
-          ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 7),
+        child: Text(
+          tr('next_prayer'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+          ),
         ),
       ),
     );
   }
 }
 
-/// Glossy countdown ring: a thick deep-green arc with a soft glow for
-/// the share of the wait still left (clockwise from the top), around a
-/// raised glass disc with a bright rim and a specular highlight.
+/// Solid countdown ring: a thick emerald arc for the share of the
+/// wait still left (clockwise from the top), around a solid disc
+/// with a gold rim.
 class _RingPainter extends CustomPainter {
   const _RingPainter({
     required this.fraction,
@@ -517,39 +463,19 @@ class _RingPainter extends CustomPainter {
     final r = size.width / 2 - stroke / 2 - 3;
     final discR = r - stroke / 2 - 5;
     final ringRect = Rect.fromCircle(center: c, radius: r);
-    final discRect = Rect.fromCircle(center: c, radius: discR);
 
-    // Faint glass track.
     canvas.drawCircle(
       c,
       r,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke
-        ..color = dark
-            ? Colors.white.withValues(alpha: 0.10)
-            : const Color(0xFFDDF3E5).withValues(alpha: 0.9),
-    );
-
-    // Raised glass disc: drop glow, milky body, bright rim.
-    canvas.drawCircle(
-      c.translate(0, 4),
-      discR,
-      Paint()
-        ..color = const Color(0xFF5FB8FF).withValues(alpha: dark ? 0.15 : 0.22)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+        ..color = dark ? const Color(0xFF14532D) : const Color(0xFFDDF4E5),
     );
     canvas.drawCircle(
       c,
       discR,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.3, -0.5),
-          radius: 1.0,
-          colors: dark
-              ? const [Color(0x665FB8FF), Color(0x3306265C)]
-              : const [Color(0x664A90C4), Color(0x590B2A5B)],
-        ).createShader(discRect),
+      Paint()..color = dark ? const Color(0xFF0B1F18) : Colors.white,
     );
     canvas.drawCircle(
       c,
@@ -557,49 +483,11 @@ class _RingPainter extends CustomPainter {
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: dark
-              ? [Colors.white.withValues(alpha: 0.4), const Color(0x555FB8FF)]
-              : const [Colors.white, Color(0xFFBFD9F2), Colors.white],
-        ).createShader(discRect),
-    );
-    // Specular highlight across the disc's upper half.
-    final hl = Rect.fromCenter(
-      center: Offset(c.dx, c.dy - discR * 0.48),
-      width: discR * 1.5,
-      height: discR * 0.8,
-    );
-    canvas.drawOval(
-      hl,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.white.withValues(alpha: dark ? 0.22 : 0.9),
-            Colors.white.withValues(alpha: 0),
-          ],
-        ).createShader(hl),
+        ..color = const Color(0xFFC9A45C),
     );
 
     if (fraction <= 0) return;
     final sweep = 2 * math.pi * fraction;
-    // Glow under the arc.
-    canvas.drawArc(
-      ringRect,
-      -math.pi / 2,
-      sweep,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke + 4
-        ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFF5FB8FF).withValues(alpha: 0.4)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
-    );
-    // Deep glossy green arc.
     canvas.drawArc(
       ringRect,
       -math.pi / 2,
@@ -609,24 +497,7 @@ class _RingPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke
         ..strokeCap = StrokeCap.round
-        ..shader = SweepGradient(
-          transform: const GradientRotation(-math.pi / 2),
-          colors: dark
-              ? [color, color]
-              : const [Color(0xFF5FB8FF), Color(0xFF7FC4FF), Color(0xFF0B3D91)],
-        ).createShader(ringRect),
-    );
-    // Thin highlight line along the arc for the wet-glass shine.
-    canvas.drawArc(
-      Rect.fromCircle(center: c, radius: r - stroke * 0.18),
-      -math.pi / 2,
-      sweep,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round
-        ..color = Colors.white.withValues(alpha: 0.35),
+        ..color = color,
     );
   }
 

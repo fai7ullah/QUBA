@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -160,72 +158,62 @@ class _TasbihScreenState extends State<TasbihScreen> {
                           ),
                           GestureDetector(
                             onTap: _tap,
-                            child: ClipOval(
-                              child: BackdropFilter(
-                                filter: ImageFilter.blur(
-                                  sigmaX: 18,
-                                  sigmaY: 18,
+                            child: Container(
+                              width: 232,
+                              height: 232,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: p.cardFill,
+                                border: Border.all(
+                                  color: p.cardBorder,
+                                  width: 1.5,
                                 ),
-                                child: Container(
-                                  width: 232,
-                                  height: 232,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: p.cardFill,
-                                    border: Border.all(
-                                      color: p.cardBorder,
-                                      width: 1.5,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: p.shadow,
+                                    blurRadius: 18,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 24,
                                     ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: p.shadow,
-                                        blurRadius: 18,
-                                        offset: const Offset(0, 8),
+                                    child: Text(
+                                      phrase.$2,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontFamily: 'AmiriQuran',
+                                        fontSize: 27,
+                                        height: 1.6,
+                                        color: p.ink,
                                       ),
-                                    ],
+                                    ),
                                   ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 24,
-                                        ),
-                                        child: Text(
-                                          phrase.$2,
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            fontFamily: 'AmiriQuran',
-                                            fontSize: 27,
-                                            height: 1.6,
-                                            color: p.ink,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        '$_sessionCount',
-                                        style: TextStyle(
-                                          fontSize: 46,
-                                          fontWeight: FontWeight.w800,
-                                          color: p.emerald,
-                                        ),
-                                      ),
-                                      Text(
-                                        reached
-                                            ? tr('target_reached')
-                                            : trf('of_target_tap', {
-                                                'n': target,
-                                              }),
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: reached ? p.gold : p.muted,
-                                        ),
-                                      ),
-                                    ],
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '$_sessionCount',
+                                    style: TextStyle(
+                                      fontSize: 46,
+                                      fontWeight: FontWeight.w800,
+                                      color: p.emerald,
+                                    ),
                                   ),
-                                ),
+                                  Text(
+                                    reached
+                                        ? tr('target_reached')
+                                        : trf('of_target_tap', {'n': target}),
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: reached ? p.gold : p.muted,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),

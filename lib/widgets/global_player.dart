@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -123,7 +121,8 @@ class QubaPlayerOverlay extends StatelessWidget {
                     // Scaffolds, so it needs its own Material +
                     // text style (otherwise text falls back to the
                     // debug monospace style and buttons lose ink).
-                    style: Theme.of(context).textTheme.bodyMedium ??
+                    style:
+                        Theme.of(context).textTheme.bodyMedium ??
                         const TextStyle(),
                     child: _GlobalPlayerBar(navigatorKey: navigatorKey),
                   ),
@@ -172,7 +171,7 @@ class _GlobalPlayerBar extends StatelessWidget {
           BoxShadow(
             color: p.dark
                 ? p.shadow
-                : const Color(0xFF5FB8FF).withValues(alpha: 0.22),
+                : const Color(0xFF2E9E63).withValues(alpha: 0.22),
             blurRadius: 26,
             offset: const Offset(0, 10),
           ),
@@ -180,168 +179,127 @@ class _GlobalPlayerBar extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(28),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: p.dark
-                          ? [const Color(0xCC0E4A38), const Color(0xB3083528)]
-                          : [
-                              Colors.white.withValues(alpha: 0.52),
-                              const Color(0xFFE4F5EA).withValues(alpha: 0.44),
-                            ],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(28),
-                    border: Border.all(
-                      color: p.dark
-                          ? Colors.white.withValues(alpha: 0.28)
-                          : Colors.white.withValues(alpha: 0.85),
-                      width: 1.2,
-                    ),
-                  ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: p.cardFill,
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(color: p.cardBorder, width: 1.2),
                 ),
               ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 2, 8),
-                    child: Row(
-                      children: [
-                        badge,
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: p.ink,
-                                ),
+            ),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 8, 2, 8),
+                  child: Row(
+                    children: [
+                      badge,
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                                color: p.ink,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: p.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // 32px shrink-wrapped buttons keep the text
-                        // column wide enough for the full title at
-                        // 390px (the 2026-11-18 vertical-text defect).
-                        if (ayahMode)
-                          _playerButton(
-                            icon: Icons.skip_previous_rounded,
-                            iconSize: 24,
-                            color: p.ink,
-                            label: tr('prev_verse'),
-                            onPressed: audio.playPrevAyah,
-                          ),
-                        StreamBuilder<bool>(
-                          stream: audio.player.playingStream,
-                          initialData: audio.player.playing,
-                          builder: (context, snap) {
-                            final playing = snap.data ?? false;
-                            return _playerButton(
-                              icon: playing
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              iconSize: 26,
-                              color: p.ink,
-                              label: playing ? tr('pause') : tr('play'),
-                              onPressed: audio.togglePause,
-                            );
-                          },
-                        ),
-                        if (ayahMode)
-                          _playerButton(
-                            icon: Icons.skip_next_rounded,
-                            iconSize: 24,
-                            color: p.ink,
-                            label: tr('next_verse'),
-                            onPressed: audio.playNextAyah,
-                          ),
-                        if (nameNumber == null)
-                          _playerButton(
-                            icon: Icons.tune_rounded,
-                            iconSize: 22,
-                            color: p.muted,
-                            label: tr('player_options'),
-                            onPressed: () => showPlayerOptionsSheet(
-                              navigatorKey?.currentContext ?? context,
                             ),
-                          ),
+                            const SizedBox(height: 2),
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12.5, color: p.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      // 32px shrink-wrapped buttons keep the text
+                      // column wide enough for the full title at
+                      // 390px (the 2026-11-18 vertical-text defect).
+                      if (ayahMode)
                         _playerButton(
-                          icon: Icons.close_rounded,
+                          icon: Icons.skip_previous_rounded,
+                          iconSize: 24,
+                          color: p.ink,
+                          label: tr('prev_verse'),
+                          onPressed: audio.playPrevAyah,
+                        ),
+                      StreamBuilder<bool>(
+                        stream: audio.player.playingStream,
+                        initialData: audio.player.playing,
+                        builder: (context, snap) {
+                          final playing = snap.data ?? false;
+                          return _playerButton(
+                            icon: playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            iconSize: 26,
+                            color: p.ink,
+                            label: playing ? tr('pause') : tr('play'),
+                            onPressed: audio.togglePause,
+                          );
+                        },
+                      ),
+                      if (ayahMode)
+                        _playerButton(
+                          icon: Icons.skip_next_rounded,
+                          iconSize: 24,
+                          color: p.ink,
+                          label: tr('next_verse'),
+                          onPressed: audio.playNextAyah,
+                        ),
+                      if (nameNumber == null)
+                        _playerButton(
+                          icon: Icons.tune_rounded,
                           iconSize: 22,
                           color: p.muted,
-                          label: tr('stop'),
-                          onPressed: audio.stop,
+                          label: tr('player_options'),
+                          onPressed: () => showPlayerOptionsSheet(
+                            navigatorKey?.currentContext ?? context,
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
-                  StreamBuilder<Duration>(
-                    stream: audio.player.positionStream,
-                    builder: (context, snap) {
-                      final pos = snap.data ?? Duration.zero;
-                      final dur = audio.player.duration;
-                      final value = (dur != null && dur.inMilliseconds > 0)
-                          ? (pos.inMilliseconds / dur.inMilliseconds).clamp(
-                              0.0,
-                              1.0,
-                            )
-                          : 0.0;
-                      return LinearProgressIndicator(
-                        value: value,
-                        minHeight: 3,
-                        backgroundColor: p.emerald.withValues(alpha: 0.15),
-                        color: p.emerald,
-                      );
-                    },
-                  ),
-                ],
-              ),
-              // Specular glass highlight along the top edge.
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 34,
-                child: IgnorePointer(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.white.withValues(alpha: p.dark ? 0.16 : 0.55),
-                          Colors.white.withValues(alpha: 0),
-                        ],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
+                      _playerButton(
+                        icon: Icons.close_rounded,
+                        iconSize: 22,
+                        color: p.muted,
+                        label: tr('stop'),
+                        onPressed: audio.stop,
                       ),
-                    ),
+                    ],
                   ),
                 ),
-              ),
-            ],
-          ),
+                StreamBuilder<Duration>(
+                  stream: audio.player.positionStream,
+                  builder: (context, snap) {
+                    final pos = snap.data ?? Duration.zero;
+                    final dur = audio.player.duration;
+                    final value = (dur != null && dur.inMilliseconds > 0)
+                        ? (pos.inMilliseconds / dur.inMilliseconds).clamp(
+                            0.0,
+                            1.0,
+                          )
+                        : 0.0;
+                    return LinearProgressIndicator(
+                      value: value,
+                      minHeight: 3,
+                      backgroundColor: p.emerald.withValues(alpha: 0.15),
+                      color: p.emerald,
+                    );
+                  },
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
