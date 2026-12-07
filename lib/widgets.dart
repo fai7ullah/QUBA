@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -147,7 +146,7 @@ class _QubaEntranceState extends State<QubaEntrance>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: QubaMotion.medium,
+    duration: const Duration(milliseconds: 220),
   );
   late final Animation<double> _a = CurvedAnimation(
     parent: _c,
@@ -158,7 +157,8 @@ class _QubaEntranceState extends State<QubaEntrance>
   @override
   void initState() {
     super.initState();
-    _delay = Timer(Duration(milliseconds: 60 * widget.index), () {
+    // Short, capped stagger so long lists never wait to appear.
+    _delay = Timer(Duration(milliseconds: 30 * widget.index.clamp(0, 6)), () {
       if (mounted) _c.forward();
     });
   }
@@ -172,16 +172,17 @@ class _QubaEntranceState extends State<QubaEntrance>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _a,
-      builder: (context, child) => Opacity(
-        opacity: _a.value,
-        child: Transform.translate(
-          offset: Offset(0, 12 * (1 - _a.value)),
-          child: child,
-        ),
+    // FadeTransition/SlideTransition animate on the compositor without
+    // rebuilding or re-laying out the child each frame.
+    return FadeTransition(
+      opacity: _a,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.03),
+          end: Offset.zero,
+        ).animate(_a),
+        child: widget.child,
       ),
-      child: widget.child,
     );
   }
 }
@@ -270,15 +271,11 @@ class GlassCard extends StatelessWidget {
         child: surface,
       );
     }
-    final clipped = ClipRRect(
-      borderRadius: r,
-      child: blur > 0
-          ? BackdropFilter.grouped(
-              filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-              child: surface,
-            )
-          : surface,
-    );
+    // Performance (2026-12-07): a live backdrop blur behind every card
+    // made scrolling and page changes lag on mid-range phones, so the
+    // glass look now comes from the translucent fill alone. [blur] is
+    // kept for API compatibility and ignored.
+    final clipped = ClipRRect(borderRadius: r, child: surface);
     return QubaPressable(
       onTap: onTap,
       haptic: false,
@@ -289,7 +286,7 @@ class GlassCard extends StatelessWidget {
           boxShadow: [
             BoxShadow(
               color: p.shadow,
-              blurRadius: p.dark ? 28 : 24,
+              blurRadius: 14,
               spreadRadius: -4,
               offset: const Offset(0, 10),
             ),

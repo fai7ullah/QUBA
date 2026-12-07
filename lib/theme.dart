@@ -153,8 +153,8 @@ class QubaPalette {
     bgBottom: Color(0xFFF4EADB),
     cardFill: QubaColors.creamCard,
     cardBorder: QubaColors.creamBorder,
-    glassTop: Color(0xB8FFFFFF),
-    glassBottom: Color(0x8CFFFDF8),
+    glassTop: Color(0xEBFFFFFF),
+    glassBottom: Color(0xD9FFFDF8),
     glassBorder: Color(0xE6FFFFFF),
     glassHighlight: Color(0xFFFFFFFF),
     ink: QubaColors.inkText,
@@ -181,8 +181,8 @@ class QubaPalette {
     bgBottom: QubaColors.nightBgBottom,
     cardFill: QubaColors.nightCard,
     cardBorder: QubaColors.nightBorder,
-    glassTop: Color(0x6B12392C),
-    glassBottom: Color(0x590A2219),
+    glassTop: Color(0xD914392D),
+    glassBottom: Color(0xCC0B241B),
     glassBorder: Color(0x40C9A45C),
     glassHighlight: Color(0x26FFF3D6),
     ink: QubaColors.nightText,
@@ -248,6 +248,9 @@ class QubaPageTransitionsBuilder extends PageTransitionsBuilder {
   const QubaPageTransitionsBuilder();
 
   @override
+  Duration get transitionDuration => const Duration(milliseconds: 220);
+
+  @override
   Widget buildTransitions<T>(
     PageRoute<T> route,
     BuildContext context,
@@ -260,28 +263,17 @@ class QubaPageTransitionsBuilder extends PageTransitionsBuilder {
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
-    final exit = CurvedAnimation(
-      parent: secondaryAnimation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
-    );
+    // Lightweight on purpose: only the incoming page fades and slides
+    // a touch; the page underneath is left untouched so nothing extra
+    // is repainted during the transition.
     return FadeTransition(
-      opacity: Tween<double>(begin: 1, end: 0.6).animate(exit),
-      child: ScaleTransition(
-        scale: Tween<double>(begin: 1, end: 0.97).animate(exit),
-        child: FadeTransition(
-          opacity: enter,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 0.025),
-              end: Offset.zero,
-            ).animate(enter),
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.97, end: 1).animate(enter),
-              child: child,
-            ),
-          ),
-        ),
+      opacity: enter,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.02),
+          end: Offset.zero,
+        ).animate(enter),
+        child: child,
       ),
     );
   }

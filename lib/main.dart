@@ -1,4 +1,3 @@
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -288,8 +287,7 @@ class _GoldenNavBar extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: r,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              child: RepaintBoundary(
                 child: Container(
                   height: 64,
                   padding: const EdgeInsets.all(5),
@@ -299,8 +297,8 @@ class _GoldenNavBar extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: p.dark
-                          ? const [Color(0xD9123629), Color(0xE60A2219)]
-                          : const [Color(0xE6FFFFFF), Color(0xD9FFFBF4)],
+                          ? const [Color(0xF2123629), Color(0xF70A2219)]
+                          : const [Color(0xF7FFFFFF), Color(0xF2FFFBF4)],
                     ),
                     border: Border.all(color: p.glassBorder, width: 1),
                   ),
