@@ -73,8 +73,31 @@ class QuranRepository {
 
   /// The verse's Arabic in the active Mushaf style.
   String arabicText(int surah, int ayah) {
-    if (_useIndoPak) return _indopak![surah - 1][ayah - 1];
+    if (_useIndoPak) {
+      final text = _indopak![surah - 1][ayah - 1];
+      // The IndoPak edition prefixes ayah 1 of every surah (except 1 and 9)
+      // with the Basmala. The reader already shows the Basmala as its own
+      // header line, so drop the duplicate prefix here for display.
+      if (ayah == 1 && hasBasmalaHeader(surah)) {
+        return stripLeadingBasmala(text);
+      }
+      return text;
+    }
     return _surahs![surah - 1].ayahs[ayah - 1].arabic;
+  }
+
+  /// Removes a leading Basmala (its first four words) from [text] when
+  /// those words match the Basmala ignoring diacritics, so variants like
+  /// بِّسۡمِ (surahs 95 and 97) are caught too. Returns [text] unchanged
+  /// otherwise.
+  static String stripLeadingBasmala(String text) {
+    final words = text.trim().split(RegExp(r'\s+'));
+    if (words.length <= 4) return text;
+    final head = normalizeArabic(words.take(4).join(' '))
+        .replaceAll(RegExp(r'[\u06D6-\u06ED\u08D3-\u08FF\u200A\u2060\u06E1]'), '');
+    const target = 'بسم الله الرحمن الرحيم';
+    if (head != target) return text;
+    return words.skip(4).join(' ');
   }
 
   /// The surah's Arabic name (with the سُورَةُ prefix, as bundled) in
