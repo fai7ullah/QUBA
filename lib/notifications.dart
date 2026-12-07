@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
@@ -67,7 +69,12 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
-  static const _channelId = 'prayer_athan_v2';
+  /// v3 (2026-12-07): plays the Adhan as an ALARM sound, so it is heard
+  /// even when the ringer/notification volume is low. A new id is needed
+  /// because Android locks a channel's sound settings at creation.
+  static const _channelId = 'prayer_athan_v3';
+  static const _oldChannelIds = ['prayer_athan', 'prayer_athan_v2'];
+  static const _power = MethodChannel('quba/power');
 
   /// The round-1..3 channel (short chime sound). Deleted on init so the
   /// old channel — and its locked-in chime — cannot linger.
@@ -104,9 +111,11 @@ class NotificationService {
         >();
     if (android != null) {
       // Drop the legacy chime channel (best-effort).
-      try {
-        await android.deleteNotificationChannel(_legacyChannelId);
-      } catch (_) {}
+      for (final id in [_legacyChannelId, ..._oldChannelIds]) {
+        try {
+          await android.deleteNotificationChannel(id);
+        } catch (_) {}
+      }
       // Ask for the notification permission once (a normal runtime
       // dialog on Android 13+; on older Android, and when the user has
       // already decided, it just returns the stored decision).
@@ -115,11 +124,36 @@ class NotificationService {
       try {
         await android.requestNotificationsPermission();
       } catch (_) {}
+      // Battery optimisation (ColorOS/MIUI etc. kill alarms of
+      // optimised apps): ask once to exempt QUBA so the Adhan fires.
+      await _askBatteryExemptionOnce();
       // NOTE: exact alarms are NOT requested here — on Android 12+
       // that call opens the system settings page, which must only
       // happen when the user taps the button in Settings.
     }
     _initialized = true;
+  }
+
+  Future<void> _askBatteryExemptionOnce() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool('asked_battery_exemption') == true) return;
+      await prefs.setBool('asked_battery_exemption', true);
+      await _power.invokeMethod('requestIgnoreBatteryOptimizations');
+    } catch (_) {}
+  }
+
+  /// Opens the system prompt to let QUBA run alarms without battery
+  /// restrictions. Returns true when already exempt.
+  Future<bool> requestBatteryExemption() async {
+    try {
+      return await _power.invokeMethod<bool>(
+            'requestIgnoreBatteryOptimizations',
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Live permission state, queried from the platform each time.
@@ -209,6 +243,9 @@ class NotificationService {
         sound: const RawResourceAndroidNotificationSound('athan_adhan'),
         playSound: true,
         enableVibration: true,
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+        category: AndroidNotificationCategory.alarm,
+        visibility: NotificationVisibility.public,
       ),
     );
   }
@@ -249,7 +286,25 @@ class NotificationService {
         final title = trf('notif_title', {'prayer': trPrayer(e.name)});
         final body = trf('notif_body', {'prayer': trPrayer(e.name)});
         var done = false;
+        // Alarm-clock mode first: Android and OEM battery savers
+        // (ColorOS, MIUI) treat it like the Clock app's alarms and
+        // do not delay or drop it. Then exact, then inexact.
         if (canExact) {
+          try {
+            await _plugin.zonedSchedule(
+              id,
+              title,
+              body,
+              when,
+              _details(),
+              androidScheduleMode: AndroidScheduleMode.alarmClock,
+              payload: e.name,
+            );
+            done = true;
+            exactUsed = true;
+          } catch (_) {}
+        }
+        if (canExact && !done) {
           try {
             await _plugin.zonedSchedule(
               id,
@@ -408,7 +463,7 @@ class NotificationService {
         tz.TZDateTime.now(tz.local).add(const Duration(minutes: 1)),
         _details(),
         androidScheduleMode: canExact
-            ? AndroidScheduleMode.exactAllowWhileIdle
+            ? AndroidScheduleMode.alarmClock
             : AndroidScheduleMode.inexactAllowWhileIdle,
         payload: 'test',
       );
