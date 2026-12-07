@@ -467,7 +467,7 @@ class AyahMedallion extends StatelessWidget {
               fontFamily: QuranRepository.instance.arabicFontFamily,
               fontSize: size * scale,
               fontWeight: FontWeight.w600,
-              color: const Color(0xFF8A6A2B),
+              color: dark ? const Color(0xFFFFFFFF) : const Color(0xFF8A6A2B),
             ),
           ),
         ],
@@ -482,9 +482,9 @@ class _MedallionPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const gold = Color(0xFFB78F3E);
+    final gold = dark ? const Color(0xFFE8E8E8) : const Color(0xFFB78F3E);
     final fill = Paint()
-      ..color = dark ? const Color(0xFF0A1E3D) : const Color(0xFFFFFBF0)
+      ..color = dark ? const Color(0xFF000000) : const Color(0xFFFFFBF0)
       ..style = PaintingStyle.fill;
     final ring = Paint()
       ..color = gold
@@ -566,7 +566,7 @@ class SurahBanner extends StatelessWidget {
                     fontFamily: repo.arabicFontFamily,
                     fontSize: 21,
                     color: dark
-                        ? const Color(0xFFF2EEE2)
+                        ? const Color(0xFFFFFFFF)
                         : const Color(0xFF252B26),
                   ),
                 ),
@@ -585,7 +585,7 @@ class _BannerPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const gold = Color(0xFFB78F3E);
+    final gold = dark ? const Color(0xFFE8E8E8) : const Color(0xFFB78F3E);
     final goldStroke = Paint()
       ..color = gold
       ..style = PaintingStyle.stroke
@@ -595,7 +595,7 @@ class _BannerPainter extends CustomPainter {
       ..color = gold
       ..style = PaintingStyle.fill;
     final panel = Paint()
-      ..color = dark ? const Color(0xFF081A33) : const Color(0xFFFFFDF6)
+      ..color = dark ? const Color(0xFF000000) : const Color(0xFFFFFDF6)
       ..style = PaintingStyle.fill;
     final w = size.width;
     final h = size.height;
@@ -1255,28 +1255,32 @@ class _MushafPageState extends State<_MushafPage> {
         final topPad = fit.scrolls
             ? 0.0
             : math.max(0.0, (maxHeight - fit.contentHeight) / 2);
-        // Printed Juz-book paper (Umar, 2026-11-28): warm brown
-        // page with fine speckles, in both themes.
+        // Light mode: printed Juz-book paper (warm page, fine speckles).
+        // Dark mode: a true black page with white text, like a night
+        // Mushaf (requested 2026-12-07).
+        final dark = p.dark;
         return Stack(
           children: [
             Positioned.fill(
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Color(0xFFF8EEDA),
-                      Color(0xFFF3E5C8),
-                      Color(0xFFF8EEDA),
-                    ],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                  ),
-                ),
-                child: CustomPaint(
-                  painter: const PaperTexturePainter(dark: false),
-                  size: Size.infinite,
-                ),
-              ),
+              child: dark
+                  ? const ColoredBox(color: Color(0xFF000000))
+                  : const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Color(0xFFF8EEDA),
+                            Color(0xFFF3E5C8),
+                            Color(0xFFF8EEDA),
+                          ],
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                        ),
+                      ),
+                      child: CustomPaint(
+                        painter: PaperTexturePainter(dark: false),
+                        size: Size.infinite,
+                      ),
+                    ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(
@@ -1292,9 +1296,11 @@ class _MushafPageState extends State<_MushafPage> {
                       alignment: Alignment.centerLeft,
                       child: Text(
                         firstSurahName,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
-                          color: Color(0xFF8A7355),
+                          color: dark
+                              ? const Color(0xFFD8D8D8)
+                              : const Color(0xFF8A7355),
                         ),
                       ),
                     ),
@@ -1345,7 +1351,7 @@ class _MushafPageState extends State<_MushafPage> {
   ) {
     final playing = widget.playingAyah;
     final key =
-        '${layout.name}|${widget.page}|$fontSize|$fontFamily|${playing?.$1}:${playing?.$2}|paper';
+        '${layout.name}|${widget.page}|$fontSize|$fontFamily|${playing?.$1}:${playing?.$2}|${p.dark ? 'night' : 'paper'}';
     final cached = _content;
     if (_contentKey == key && cached != null) return cached;
     for (final r in _recognizers) {
@@ -1356,15 +1362,16 @@ class _MushafPageState extends State<_MushafPage> {
     // Yellow highlight on the playing verse, as in the card reader.
     // The page is always paper now, so one highlight serves both
     // themes.
-    const highlight = Color(0xFFFFF6A5);
-    const paperInk = Color(0xFF2B2118);
+    final dark = p.dark;
+    final highlight = dark ? const Color(0x40FFFFFF) : const Color(0xFFFFF6A5);
+    final paperInk = dark ? const Color(0xFFFFFFFF) : const Color(0xFF2B2118);
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < chunks.length; i++) ...[
           if (i > 0) const SizedBox(height: kMushafGapBeforeBanner),
           if (chunks[i].bannerSurah != null) ...[
-            SurahBanner(surah: chunks[i].bannerSurah!),
+            SurahBanner(surah: chunks[i].bannerSurah!, dark: dark),
             const SizedBox(height: kMushafGapAfterBanner),
           ],
           if (chunks[i].hasBasmala) ...[
@@ -1392,7 +1399,7 @@ class _MushafPageState extends State<_MushafPage> {
                 fontSize: fontSize,
                 fontFamily: fontFamily,
                 ink: paperInk,
-                dark: false,
+                dark: dark,
                 highlightColor: highlight,
                 playingAyah: playing,
                 onTapAyah: _onTapAyah,
@@ -1415,7 +1422,10 @@ class _MushafPageState extends State<_MushafPage> {
   /// right, as in the reference screenshots. Tapping the number opens
   /// the jump dialog.
   Widget _bottomBar(BuildContext context, QubaPalette p, int hizb) {
-    const style = TextStyle(fontSize: 16, color: Color(0xFF8A7355));
+    final style = TextStyle(
+      fontSize: 16,
+      color: p.dark ? const Color(0xFFD8D8D8) : const Color(0xFF8A7355),
+    );
     final number = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: widget.onJumpTap,
