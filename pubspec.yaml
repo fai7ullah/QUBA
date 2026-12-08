@@ -27,6 +27,7 @@ dependencies:
   home_widget: ^0.10.0
   file_picker: ^13.4.0
   app_settings: ^9.0.1
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

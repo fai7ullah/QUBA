@@ -159,6 +159,18 @@ class AppState extends ChangeNotifier {
     'Isha': true,
   };
 
+  /// Fasting tracker: "yyyy-MM-dd" -> fast type, one of [fastTypes]
+  /// ('ramadan', 'sunnah' voluntary, 'qaza' make-up).
+  Map<String, String> fastLog = {};
+
+  /// Make-up (qaza) fasts owed in total, as the user set it with the
+  /// counter. Remaining = total minus make-up fasts logged
+  /// ([qazaRemaining]); the counter's +/- keeps that remaining honest.
+  int qazaOwedTotal = 0;
+
+  /// Reminder the evening before Monday and Thursday (off by default).
+  bool fastReminder = false;
+
   int lastReadSurah = 1;
   int lastReadAyah = 1;
   Set<String> bookmarks = {}; // "surah:ayah"
@@ -286,6 +298,15 @@ class AppState extends ChangeNotifier {
     for (final k in prayerNotify.keys.toList()) {
       prayerNotify[k] = p.getBool('notify_$k') ?? prayerNotify[k]!;
     }
+    fastLog = {};
+    for (final e in p.getStringList('fast_log') ?? const <String>[]) {
+      final i = e.indexOf('=');
+      if (i <= 0) continue;
+      final type = e.substring(i + 1);
+      if (fastTypes.contains(type)) fastLog[e.substring(0, i)] = type;
+    }
+    qazaOwedTotal = (p.getInt('qaza_owed_total') ?? 0).clamp(0, 100000).toInt();
+    fastReminder = p.getBool('fast_reminder') ?? false;
     lastReadSurah = p.getInt('lastReadSurah') ?? 1;
     lastReadAyah = p.getInt('lastReadAyah') ?? 1;
     bookmarks = (p.getStringList('bookmarks') ?? const []).toSet();
@@ -379,6 +400,11 @@ class AppState extends ChangeNotifier {
     for (final e in prayerNotify.entries) {
       await p.setBool('notify_${e.key}', e.value);
     }
+    await p.setStringList('fast_log', [
+      for (final e in fastLog.entries) '${e.key}=${e.value}',
+    ]);
+    await p.setInt('qaza_owed_total', qazaOwedTotal);
+    await p.setBool('fast_reminder', fastReminder);
     await p.setInt('lastReadSurah', lastReadSurah);
     await p.setInt('lastReadAyah', lastReadAyah);
     await p.setStringList('bookmarks', bookmarks.toList());
@@ -821,6 +847,66 @@ class AppState extends ChangeNotifier {
   /// Clear every memorisation mark of one surah.
   void clearHifzSurah(int surah) =>
       update(() => hifzMarks.removeWhere((k, _) => k.startsWith('$surah:')));
+
+  // ------------------------------------------------------------------
+  // Fasting tracker (Ramadan, voluntary sunnah, make-up/qaza).
+  // ------------------------------------------------------------------
+
+  /// The fast types the tracker logs.
+  static const List<String> fastTypes = ['ramadan', 'sunnah', 'qaza'];
+
+  /// The fast type logged on [date], or null when none.
+  String? fastOn(DateTime date) => fastLog[_dateKey(date)];
+
+  /// Log a fast of [type] on [date]; null clears the day.
+  void setFast(DateTime date, String? type) {
+    if (type != null && !fastTypes.contains(type)) return;
+    update(() {
+      final key = _dateKey(date);
+      if (type == null) {
+        fastLog.remove(key);
+      } else {
+        fastLog[key] = type;
+      }
+    });
+  }
+
+  /// Make-up fasts logged so far.
+  int get qazaMadeUp => fastLog.values.where((t) => t == 'qaza').length;
+
+  /// Make-up fasts still owed (never negative).
+  int get qazaRemaining {
+    final r = qazaOwedTotal - qazaMadeUp;
+    return r < 0 ? 0 : r;
+  }
+
+  /// Change the remaining make-up fasts by [delta] (the +/- counter).
+  /// The total is re-based on what has been made up, so remaining moves
+  /// by exactly one per tap and never goes below zero.
+  void adjustQazaRemaining(int delta) {
+    final next = (qazaRemaining + delta).clamp(0, 10000).toInt();
+    update(() => qazaOwedTotal = qazaMadeUp + next);
+  }
+
+  /// Fasts of [type] (or any type when null) logged in [year]/[month]
+  /// (month null = the whole year).
+  int fastCount({String? type, required int year, int? month}) {
+    final prefix = month == null
+        ? '${year.toString().padLeft(4, '0')}-'
+        : '${year.toString().padLeft(4, '0')}-'
+              '${month.toString().padLeft(2, '0')}-';
+    var n = 0;
+    for (final e in fastLog.entries) {
+      if (!e.key.startsWith(prefix)) continue;
+      if (type == null || e.value == type) n++;
+    }
+    return n;
+  }
+
+  /// Every fast of [type] ever logged (all types when null).
+  int fastTotal([String? type]) => type == null
+      ? fastLog.length
+      : fastLog.values.where((t) => t == type).length;
 
   /// Per-reciter verse-by-verse downloads ("edition:surah").
   bool isSurahDownloadedFor(String reciter, int surah) =>

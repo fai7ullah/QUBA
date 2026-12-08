@@ -14,9 +14,11 @@ import 'wordbyword/wordbyword_screen.dart';
 import 'screens/azkar_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/duas_screen.dart';
+import 'screens/fasting_screen.dart';
 import 'screens/extras_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/khatma_screen.dart';
+import 'screens/mosques_screen.dart';
 import 'screens/mushaf_screen.dart';
 import 'screens/names_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -32,6 +34,7 @@ import 'screens/tasbih_screen.dart';
 import 'screens/test_mode_screen.dart';
 import 'testmode/test_mode.dart';
 import 'screens/widget_screen.dart';
+import 'screens/zakat_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'widgets/global_player.dart';
@@ -217,6 +220,12 @@ class _ShellState extends State<Shell> {
         return const AzkarScreen();
       case 'progress':
         return const ProgressScreen();
+      case 'fasting':
+        return const FastingScreen();
+      case 'zakat':
+        return const ZakatScreen();
+      case 'mosques':
+        return const MosquesScreen();
       default:
         return const QiblaScreen();
     }

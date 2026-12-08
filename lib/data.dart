@@ -93,8 +93,9 @@ class QuranRepository {
   static String stripLeadingBasmala(String text) {
     final words = text.trim().split(RegExp(r'\s+'));
     if (words.length <= 4) return text;
-    final head = normalizeArabic(words.take(4).join(' '))
-        .replaceAll(RegExp(r'[\u06D6-\u06ED\u08D3-\u08FF\u200A\u2060\u06E1]'), '');
+    final head = normalizeArabic(
+      words.take(4).join(' '),
+    ).replaceAll(RegExp(r'[\u06D6-\u06ED\u08D3-\u08FF\u200A\u2060\u06E1]'), '');
     const target = 'بسم الله الرحمن الرحيم';
     if (head != target) return text;
     return words.skip(4).join(' ');

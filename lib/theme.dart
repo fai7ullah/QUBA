@@ -210,33 +210,63 @@ class QubaPalette {
 /// Typography scale. Sizes are fixed steps so hierarchy reads the same
 /// on every screen; colors come from the theme.
 TextTheme _qubaTextTheme(TextTheme base, Color ink, Color muted) {
-  TextStyle? s(TextStyle? t, double size, FontWeight w,
-          {double? height, double? spacing, Color? color}) =>
-      t?.copyWith(
-        fontSize: size,
-        fontWeight: w,
-        height: height,
-        letterSpacing: spacing,
-        color: color ?? ink,
-      );
+  TextStyle? s(
+    TextStyle? t,
+    double size,
+    FontWeight w, {
+    double? height,
+    double? spacing,
+    Color? color,
+  }) => t?.copyWith(
+    fontSize: size,
+    fontWeight: w,
+    height: height,
+    letterSpacing: spacing,
+    color: color ?? ink,
+  );
   return base.copyWith(
-    displaySmall: s(base.displaySmall, 34, FontWeight.w700,
-        height: 1.1, spacing: -0.5),
-    headlineMedium: s(base.headlineMedium, 28, FontWeight.w700,
-        height: 1.15, spacing: -0.3),
-    headlineSmall: s(base.headlineSmall, 24, FontWeight.w700,
-        height: 1.2, spacing: -0.2),
+    displaySmall: s(
+      base.displaySmall,
+      34,
+      FontWeight.w700,
+      height: 1.1,
+      spacing: -0.5,
+    ),
+    headlineMedium: s(
+      base.headlineMedium,
+      28,
+      FontWeight.w700,
+      height: 1.15,
+      spacing: -0.3,
+    ),
+    headlineSmall: s(
+      base.headlineSmall,
+      24,
+      FontWeight.w700,
+      height: 1.2,
+      spacing: -0.2,
+    ),
     titleLarge: s(base.titleLarge, 20, FontWeight.w700, height: 1.25),
     titleMedium: s(base.titleMedium, 16, FontWeight.w600, height: 1.3),
     titleSmall: s(base.titleSmall, 14, FontWeight.w600, height: 1.3),
     bodyLarge: s(base.bodyLarge, 16, FontWeight.w400, height: 1.45),
     bodyMedium: s(base.bodyMedium, 14, FontWeight.w400, height: 1.4),
-    bodySmall: s(base.bodySmall, 12.5, FontWeight.w400,
-        height: 1.35, color: muted),
+    bodySmall: s(
+      base.bodySmall,
+      12.5,
+      FontWeight.w400,
+      height: 1.35,
+      color: muted,
+    ),
     labelLarge: s(base.labelLarge, 14, FontWeight.w600, spacing: 0.1),
     labelMedium: s(base.labelMedium, 12.5, FontWeight.w600, spacing: 0.2),
-    labelSmall: s(base.labelSmall, 11.5, FontWeight.w700,
-        spacing: 1.2, color: muted),
+    labelSmall: s(
+      base.labelSmall,
+      11.5,
+      FontWeight.w700,
+      spacing: 1.2,
+      color: muted,
+    ),
   );
 }
 
@@ -495,8 +525,9 @@ ThemeData _qubaTheme(bool dark) {
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? (dark ? QubaColors.gold : QubaColors.emeraldBright)
-                  .withValues(alpha: 0.35)
+            ? (dark ? QubaColors.gold : QubaColors.emeraldBright).withValues(
+                alpha: 0.35,
+              )
             : null,
       ),
     ),
