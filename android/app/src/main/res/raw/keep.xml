@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Release builds shrink resources. The Adhan sounds are referenced only
+     by name from Dart (RawResourceAndroidNotificationSound), so the shrinker
+     cannot see them and removed them from build-35. Keep them explicitly. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/athan_adhan,@raw/athan_chime" />

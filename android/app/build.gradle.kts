@@ -54,6 +54,7 @@ android {
             // `flutter run --release` works and test updates install
             // over each other. A real release key comes at Play time.
             signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

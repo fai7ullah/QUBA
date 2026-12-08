@@ -72,8 +72,14 @@ class NotificationService {
   /// v3 (2026-12-07): plays the Adhan as an ALARM sound, so it is heard
   /// even when the ringer/notification volume is low. A new id is needed
   /// because Android locks a channel's sound settings at creation.
-  static const _channelId = 'prayer_athan_v3';
-  static const _oldChannelIds = ['prayer_athan', 'prayer_athan_v2'];
+  /// v4 (2026-12-08): build-35 shipped without the sound file (stripped by
+  /// resource shrinking), so v3 may be locked to no sound on some phones.
+  static const _channelId = 'prayer_athan_v4';
+  static const _oldChannelIds = [
+    'prayer_athan',
+    'prayer_athan_v2',
+    'prayer_athan_v3',
+  ];
   static const _power = MethodChannel('quba/power');
 
   /// The round-1..3 channel (short chime sound). Deleted on init so the
