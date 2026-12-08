@@ -30,7 +30,9 @@ import 'package:quba/screens/reader_screen.dart';
 import 'package:quba/screens/search_screen.dart';
 import 'package:quba/screens/settings_screen.dart';
 import 'package:quba/screens/tasbih_screen.dart';
+import 'package:quba/screens/progress_screen.dart';
 import 'package:quba/screens/test_mode_screen.dart';
+import 'package:quba/testmode/test_mode.dart';
 import 'package:quba/screens/widget_screen.dart';
 import 'package:quba/tafsir/tafsir_screen.dart';
 import 'package:quba/theme.dart';
@@ -357,6 +359,14 @@ void main() {
     'Tafsir': () => const TafsirScreen(surah: 2, ayah: 255),
     'WordByWord': () => const WordByWordScreen(surah: 2, ayah: 255),
     'TestMode': () => const TestModeScreen(),
+    'Hifz': () => const TestModeScreen(
+      initialSurah: 2,
+      initialStartAyah: 255,
+      initialEndAyah: 257,
+      initialMode: TestMode.hifz,
+      autoStart: true,
+    ),
+    'Progress': () => const ProgressScreen(),
     'Ramadan': () => const RamadanScreen(),
     'Widget': () => const WidgetScreen(),
     'Settings': () => SettingsScreen(onOpenFeature: (_) {}),
@@ -526,7 +536,7 @@ void main() {
       size: const Size(320, 568),
       lang: 'en',
     );
-    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.tap(find.byIcon(Icons.format_size_rounded));
     await pumpFrames(tester);
     expectNoErrors();
   });
@@ -727,6 +737,42 @@ void main() {
     expect(find.text(tr('test_finished')), findsOneWidget);
     expectNoErrors();
   });
+
+  for (final lang in ['en', 'ar']) {
+    testWidgets('Hifz reveal + mark flow fits at 320px in $lang', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        const TestModeScreen(
+          initialSurah: 1,
+          initialMode: TestMode.hifz,
+          autoStart: true,
+        ),
+        size: const Size(320, 568),
+        lang: lang,
+      );
+      // Word by word, then all, then hide again.
+      await tester.tap(find.byKey(const ValueKey('hifz-card')));
+      await pumpFrames(tester, count: 4);
+      await tester.tap(find.text(tr('hifz_reveal_all')));
+      await pumpFrames(tester, count: 4);
+      expect(find.text(tr('hifz_hide_again')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('hifz-review')));
+      await pumpFrames(tester, count: 4);
+      expect(appState.hifzMark(1, 1), isFalse);
+      // Mark the remaining six "I know it" to reach the summary.
+      for (var i = 0; i < 6; i++) {
+        await tester.tap(find.byKey(const ValueKey('hifz-know')));
+        await pumpFrames(tester, count: 4);
+      }
+      expect(find.text(tr('test_finished')), findsOneWidget);
+      expect(appState.hifzKnownCount(1), 6);
+      await scrollThrough(tester);
+      expectNoErrors();
+      appState.clearHifzSurah(1);
+    });
+  }
 
   testWidgets('TestMode next-ayah flow fits at 320px', (tester) async {
     await pumpScreen(

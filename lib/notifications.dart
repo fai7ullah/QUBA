@@ -9,6 +9,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'app_state.dart';
 import 'i18n.dart';
 import 'prayer_service.dart';
+import 'verse_of_day.dart';
 
 /// Result of a [NotificationService.scheduleAll] run. Scheduling never
 /// fails silently: the caller (and the Settings screen) can see exactly
@@ -87,6 +88,28 @@ class NotificationService {
   /// Last scheduleAll outcome, for the Settings screen to display.
   ScheduleResult? lastResult;
 
+  /// Opens the reader at a verse. Set by main.dart (it owns the
+  /// navigator); used when the user taps a verse-of-the-day or a
+  /// reading-goal notification.
+  static void Function(int surah, int ayah)? onOpenVerse;
+
+  /// Payloads: `votd:<surah>:<ayah>` opens that verse; `goal` opens the
+  /// reader at the last-read place. Anything else (prayer, Azkar, test
+  /// alerts) just opens the app as before.
+  static void _handlePayload(String? payload) {
+    final open = onOpenVerse;
+    if (payload == null || open == null) return;
+    if (payload.startsWith('votd:')) {
+      final parts = payload.split(':');
+      if (parts.length != 3) return;
+      final s = int.tryParse(parts[1]);
+      final a = int.tryParse(parts[2]);
+      if (s != null && a != null) open(s, a);
+    } else if (payload == 'goal') {
+      open(appState.lastReadSurah, appState.lastReadAyah);
+    }
+  }
+
   Future<void> init() async {
     if (_initialized) return;
     tzdata.initializeTimeZones();
@@ -103,7 +126,15 @@ class NotificationService {
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     await _plugin.initialize(
       const InitializationSettings(android: androidInit),
+      onDidReceiveNotificationResponse: (r) => _handlePayload(r.payload),
     );
+    // App launched by tapping a notification: open what it points at.
+    try {
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp ?? false) {
+        _handlePayload(launch!.notificationResponse?.payload);
+      }
+    } catch (_) {}
 
     final android = _plugin
         .resolvePlatformSpecificImplementation<
@@ -345,6 +376,10 @@ class NotificationService {
     // Azkar reminders ride along with every prayer reschedule so they
     // follow the (possibly adjusted) prayer times.
     await scheduleAzkar(state);
+    // The daily reading reminders roll their 7-day window forward on
+    // every reschedule too (app start, settings changes).
+    await scheduleVerseOfDay(state);
+    await scheduleGoalReminder(state);
     final result = ScheduleResult(
       scheduled: scheduled,
       failed: failed,
@@ -447,6 +482,135 @@ class NotificationService {
     } catch (e) {
       debugPrint('QUBA: azkar scheduling failed: $e');
     }
+  }
+
+  // ------------------------------------------------------------------
+  // Verse of the day (morning) + reading-goal reminder (evening).
+  // ------------------------------------------------------------------
+
+  static const _votdChannelId = 'verse_of_day';
+  static const _goalChannelId = 'reading_goal';
+
+  /// Verse-of-the-day alerts use ids 3000..3006 and goal reminders
+  /// 3100..3106: one per weekday slot (calendar day number mod 7), so
+  /// today's id is always known and can be cancelled on its own — clear
+  /// of the test id (7), prayers (1000..1065) and Azkar (2000..2013).
+  static int votdId(DateTime date) => 3000 + VerseOfDay.dayNumber(date) % 7;
+  static int goalId(DateTime date) => 3100 + VerseOfDay.dayNumber(date) % 7;
+
+  NotificationDetails _quietDetails(
+    String channelId,
+    String channelName,
+    String channelDesc,
+    String body,
+  ) {
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        channelId,
+        channelName,
+        channelDescription: channelDesc,
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        styleInformation: BigTextStyleInformation(body),
+      ),
+    );
+  }
+
+  /// The local time [minutes] after midnight on the day [day] days
+  /// from [now].
+  static DateTime _at(DateTime now, int day, int minutes) =>
+      DateTime(now.year, now.month, now.day + day, minutes ~/ 60, minutes % 60);
+
+  /// (Re)schedules the next 7 mornings of verse-of-the-day alerts.
+  /// Each one carries that day's verse (translation in the user's
+  /// chosen translation, or the Arabic when none is chosen). Never
+  /// throws; inexact alarms are fine for a daily verse.
+  Future<void> scheduleVerseOfDay(AppState state) async {
+    try {
+      if (!_initialized) await init();
+      for (var i = 0; i < 7; i++) {
+        try {
+          await _plugin.cancel(3000 + i);
+        } catch (_) {}
+      }
+      if (!state.votdNotify) return;
+      final now = DateTime.now();
+      for (var day = 0; day < 7; day++) {
+        final at = _at(now, day, state.votdMinutes);
+        if (!at.isAfter(now)) continue;
+        final ref = VerseOfDay.forDate(at);
+        final text =
+            VerseOfDay.translation(ref, state) ?? VerseOfDay.arabic(ref);
+        final body = '$text\n— ${VerseOfDay.reference(ref)}';
+        try {
+          await _plugin.zonedSchedule(
+            votdId(at),
+            tr('votd_title'),
+            body,
+            tz.TZDateTime.from(at, tz.local),
+            _quietDetails(
+              _votdChannelId,
+              tr('votd_channel'),
+              tr('votd_channel_desc'),
+              body,
+            ),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            payload: 'votd:${ref.$1}:${ref.$2}',
+          );
+        } catch (_) {}
+      }
+    } catch (e) {
+      debugPrint('QUBA: verse-of-day scheduling failed: $e');
+    }
+  }
+
+  /// (Re)schedules the next 7 evenings of the gentle reading-goal
+  /// reminder. Today's is skipped when the goal is already met; when
+  /// the goal is reached later today, [cancelTodayGoalReminder] drops
+  /// it. Never throws.
+  Future<void> scheduleGoalReminder(AppState state) async {
+    try {
+      if (!_initialized) await init();
+      for (var i = 0; i < 7; i++) {
+        try {
+          await _plugin.cancel(3100 + i);
+        } catch (_) {}
+      }
+      if (!state.goalReminderOn) return;
+      final now = DateTime.now();
+      final body = trf('goal_notif_body', {'n': state.dailyGoalAyahs});
+      for (var day = 0; day < 7; day++) {
+        if (day == 0 && state.goalMetToday) continue;
+        final at = _at(now, day, state.goalReminderMinutes);
+        if (!at.isAfter(now)) continue;
+        try {
+          await _plugin.zonedSchedule(
+            goalId(at),
+            tr('goal_notif_title'),
+            body,
+            tz.TZDateTime.from(at, tz.local),
+            _quietDetails(
+              _goalChannelId,
+              tr('goal_channel'),
+              tr('goal_channel_desc'),
+              body,
+            ),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            payload: 'goal',
+          );
+        } catch (_) {}
+      }
+    } catch (e) {
+      debugPrint('QUBA: goal reminder scheduling failed: $e');
+    }
+  }
+
+  /// Today's goal is met: drop today's evening reminder.
+  Future<void> cancelTodayGoalReminder() async {
+    try {
+      if (!_initialized) return;
+      await _plugin.cancel(goalId(DateTime.now()));
+    } catch (_) {}
   }
 
   /// Schedules a one-off test notification 1 minute from now so the

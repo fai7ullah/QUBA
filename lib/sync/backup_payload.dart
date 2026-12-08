@@ -11,7 +11,10 @@ import '../app_state.dart';
 ///   "azkar_done": ["2026-11-21:morning"],
 ///   "khatma": {"days": 30, "start_global": 0, "start_day": 20750},
 ///   "tasbih_totals": {"subhanallah": 100},
-///   "last_read": {"surah": 2, "ayah": 5}
+///   "last_read": {"surah": 2, "ayah": 5},
+///   "daily_ayah_counts": {"2026-12-07": 12},
+///   "goal_met_days": ["2026-12-07"],
+///   "hifz": {"1:1": true, "1:2": false}
 /// }
 /// ```
 ///
@@ -38,6 +41,9 @@ class BackupPayload {
         },
         'tasbih_totals': Map<String, int>.from(state.tasbihTotals),
         'last_read': {'surah': state.lastReadSurah, 'ayah': state.lastReadAyah},
+        'daily_ayah_counts': Map<String, int>.from(state.dailyAyahCounts),
+        'goal_met_days': state.goalMetDays.toList()..sort(),
+        'hifz': Map<String, bool>.from(state.hifzMarks),
       };
     } catch (_) {
       return {};
@@ -65,6 +71,25 @@ class BackupPayload {
                     .hasMatch(e),
           )
           .toSet();
+
+      final dateRe = RegExp(r'^\d{4}-\d{2}-\d{2}$');
+      final dailyCounts = _intMap(data['daily_ayah_counts'])
+        ?..removeWhere((k, v) => !dateRe.hasMatch(k) || v <= 0);
+      final goalMet = _stringList(data['goal_met_days'])
+          ?.where(dateRe.hasMatch)
+          .toSet();
+      Map<String, bool>? hifz;
+      final hifzRaw = data['hifz'];
+      if (hifzRaw is Map) {
+        hifz = {};
+        for (final e in hifzRaw.entries) {
+          if (e.key is String &&
+              e.value is bool &&
+              RegExp(r'^\d{1,3}:\d{1,3}$').hasMatch(e.key as String)) {
+            hifz[e.key as String] = e.value as bool;
+          }
+        }
+      }
 
       final khatma = data['khatma'];
       int? khatmaDays;
@@ -94,7 +119,10 @@ class BackupPayload {
           tasbihTotals != null ||
           azkarDone != null ||
           khatmaDays != null ||
-          lastSurah != null;
+          lastSurah != null ||
+          dailyCounts != null ||
+          goalMet != null ||
+          hifz != null;
       if (!appliedAny) return false;
 
       state.update(() {
@@ -111,6 +139,9 @@ class BackupPayload {
         if (khatmaStartDay != null) state.khatmaStartDay = khatmaStartDay;
         if (lastSurah != null) state.lastReadSurah = lastSurah;
         if (lastAyah != null) state.lastReadAyah = lastAyah;
+        if (dailyCounts != null) state.dailyAyahCounts = dailyCounts;
+        if (goalMet != null) state.goalMetDays = goalMet;
+        if (hifz != null) state.hifzMarks = hifz;
       });
       return true;
     } catch (_) {
