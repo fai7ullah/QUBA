@@ -102,6 +102,13 @@ class ExtrasScreen extends StatelessWidget {
       Color(0xFFC9A45C),
       'progress',
     ),
+    (
+      Icons.event_repeat_rounded,
+      'qaza',
+      'qaza_desc',
+      Color(0xFF064A32),
+      'qaza',
+    ),
     // Study
     (
       Icons.library_books_rounded,
@@ -154,9 +161,9 @@ class ExtrasScreen extends StatelessWidget {
 
   /// Row index ranges per section (into [_rows]).
   static const _sections = [
-    ('extras_everyday', 0, 11),
-    ('extras_study', 11, 15),
-    ('extras_more', 15, 17),
+    ('extras_everyday', 0, 12),
+    ('extras_study', 12, 16),
+    ('extras_more', 16, 18),
   ];
 
   @override

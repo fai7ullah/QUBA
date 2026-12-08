@@ -1,5 +1,6 @@
 import 'app_state.dart'; // for the global appState singleton
 import 'i18n_extra.dart';
+import 'i18n_prayer_extras.dart';
 
 /// UI strings in English (default), Pashto, Dari/Farsi, Urdu and Arabic.
 ///
@@ -7825,14 +7826,21 @@ class QubaStrings {
     },
   };
 
+  /// Core strings plus the feature dictionaries kept in their own files
+  /// (i18n_prayer_extras.dart). Built once; same shape as [_strings].
+  static final Map<String, Map<String, String>> _merged = {
+    ..._strings,
+    ...prayerExtrasStrings,
+  };
+
   /// The full dictionary (test-visible; also used by tools that audit coverage).
-  static Map<String, Map<String, String>> get all => _strings;
+  static Map<String, Map<String, String>> get all => _merged;
 
   static bool isRtl(String lang) => lang != 'en';
 
   /// Returns the string for [lang], falling back to English, then to the key itself.
   static String get(String lang, String key) {
-    final entry = _strings[key];
+    final entry = _merged[key];
     if (entry == null) return key;
     return entry[lang] ?? extraStrings[lang]?[key] ?? entry['en'] ?? key;
   }
@@ -7876,6 +7884,8 @@ String trPrayer(String englishName) {
       return tr('prayer_maghrib');
     case 'Isha':
       return tr('prayer_isha');
+    case 'Witr':
+      return tr('prayer_witr');
     default:
       return englishName;
   }

@@ -15,6 +15,7 @@ import 'package:quba/mushaf_data.dart';
 import 'package:quba/reciters.dart';
 import 'package:quba/screens/calendar_screen.dart';
 import 'package:quba/screens/duas_screen.dart';
+import 'package:quba/screens/adhan_settings_screen.dart';
 import 'package:quba/screens/extras_screen.dart';
 import 'package:quba/screens/fasting_screen.dart';
 import 'package:quba/screens/home_screen.dart';
@@ -25,6 +26,7 @@ import 'package:quba/screens/names_screen.dart';
 import 'package:quba/screens/notes_screen.dart';
 import 'package:quba/screens/onboarding_screen.dart';
 import 'package:quba/screens/prayer_screen.dart';
+import 'package:quba/screens/qaza_screen.dart';
 import 'package:quba/screens/qibla_screen.dart';
 import 'package:quba/screens/quran_screen.dart';
 import 'package:quba/screens/ramadan_screen.dart';
@@ -387,6 +389,8 @@ void main() {
     // No location plugin in tests, so this audits the "location
     // unavailable" card with its action buttons.
     'Mosques': () => const MosquesScreen(),
+    'AdhanSettings': () => const AdhanSettingsScreen(),
+    'Qaza': () => const QazaScreen(),
   };
 
   for (final entry in screens.entries) {
@@ -417,6 +421,8 @@ void main() {
     'Fasting',
     'Zakat',
     'Mosques',
+    'AdhanSettings',
+    'Qaza',
   ]) {
     for (final lang in ['ps', 'fa', 'ur']) {
       testWidgets('$name fits at 320px in $lang', (tester) async {

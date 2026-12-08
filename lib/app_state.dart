@@ -171,6 +171,65 @@ class AppState extends ChangeNotifier {
   /// Reminder the evening before Monday and Thursday (off by default).
   bool fastReminder = false;
 
+  // ------------------------------------------------------------------
+  // Prayer extras (2026-12-08): Adhan voice, pre-prayer reminder,
+  // auto-silent, Friday reminders, Qaza tracker.
+  // ------------------------------------------------------------------
+
+  /// Adhan voice for every prayer alert except Fajr: 'default' (the
+  /// original athan_adhan), 'makkah', 'madinah' or 'chime'.
+  String adhanVoice = 'default';
+
+  /// Adhan voice for Fajr: 'same' (follow [adhanVoice], default),
+  /// 'fajr' (Fajr Adhan with "as-salatu khayrun min an-nawm"),
+  /// 'default', 'makkah', 'madinah' or 'chime'.
+  String fajrAdhanVoice = 'same';
+
+  /// Minutes before each enabled prayer alert to send a heads-up
+  /// reminder: 0 (off, default), 5, 10, 15, 20 or 30.
+  int preReminderMinutes = 0;
+
+  /// Silence the phone during each prayer (needs Do Not Disturb access).
+  /// Off by default.
+  bool autoSilent = false;
+
+  /// How long the auto-silent window lasts (it starts 5 minutes after
+  /// the Adhan, so the Adhan itself is never cut off).
+  int autoSilentMinutes = 20;
+
+  /// 'vibrate' (default) or 'silent'.
+  String autoSilentMode = 'vibrate';
+
+  /// Friday reminders: Jumu'ah (an hour before Dhuhr) and Surah Al-Kahf
+  /// (Friday morning). Off by default.
+  bool jumuahReminder = false;
+  bool kahfReminder = false;
+
+  /// Qaza (missed prayers still owed): prayer name -> count. Keys are
+  /// [qazaPrayers]. [qazaPrayersMadeUp] counts every Qaza prayer made up.
+  Map<String, int> qaza = {};
+  int qazaPrayersMadeUp = 0;
+
+  static const qazaPrayers = [
+    'Fajr',
+    'Dhuhr',
+    'Asr',
+    'Maghrib',
+    'Isha',
+    'Witr',
+  ];
+  static const adhanVoices = ['default', 'makkah', 'madinah', 'chime'];
+  static const fajrAdhanVoices = [
+    'same',
+    'fajr',
+    'default',
+    'makkah',
+    'madinah',
+    'chime',
+  ];
+  static const preReminderOptions = [0, 5, 10, 15, 20, 30];
+  static const autoSilentOptions = [15, 20, 30, 45, 60];
+
   int lastReadSurah = 1;
   int lastReadAyah = 1;
   Set<String> bookmarks = {}; // "surah:ayah"
@@ -307,6 +366,33 @@ class AppState extends ChangeNotifier {
     }
     qazaOwedTotal = (p.getInt('qaza_owed_total') ?? 0).clamp(0, 100000).toInt();
     fastReminder = p.getBool('fast_reminder') ?? false;
+    adhanVoice = p.getString('adhan_voice') ?? 'default';
+    if (!adhanVoices.contains(adhanVoice)) adhanVoice = 'default';
+    fajrAdhanVoice = p.getString('fajr_adhan_voice') ?? 'same';
+    if (!fajrAdhanVoices.contains(fajrAdhanVoice)) fajrAdhanVoice = 'same';
+    preReminderMinutes = p.getInt('pre_reminder_min') ?? 0;
+    if (!preReminderOptions.contains(preReminderMinutes)) {
+      preReminderMinutes = 0;
+    }
+    autoSilent = p.getBool('auto_silent') ?? false;
+    autoSilentMinutes = p.getInt('auto_silent_min') ?? 20;
+    if (!autoSilentOptions.contains(autoSilentMinutes)) autoSilentMinutes = 20;
+    autoSilentMode = p.getString('auto_silent_mode') == 'silent'
+        ? 'silent'
+        : 'vibrate';
+    jumuahReminder = p.getBool('jumuah_reminder') ?? false;
+    kahfReminder = p.getBool('kahf_reminder') ?? false;
+    qaza = {};
+    for (final e in p.getStringList('qaza_counts') ?? const <String>[]) {
+      final i = e.indexOf(':');
+      if (i <= 0) continue;
+      final name = e.substring(0, i);
+      final v = int.tryParse(e.substring(i + 1));
+      if (qazaPrayers.contains(name) && v != null && v > 0) qaza[name] = v;
+    }
+    qazaPrayersMadeUp = (p.getInt('qaza_made_up') ?? 0)
+        .clamp(0, 1 << 30)
+        .toInt();
     lastReadSurah = p.getInt('lastReadSurah') ?? 1;
     lastReadAyah = p.getInt('lastReadAyah') ?? 1;
     bookmarks = (p.getStringList('bookmarks') ?? const []).toSet();
@@ -405,6 +491,19 @@ class AppState extends ChangeNotifier {
     ]);
     await p.setInt('qaza_owed_total', qazaOwedTotal);
     await p.setBool('fast_reminder', fastReminder);
+    await p.setString('adhan_voice', adhanVoice);
+    await p.setString('fajr_adhan_voice', fajrAdhanVoice);
+    await p.setInt('pre_reminder_min', preReminderMinutes);
+    await p.setBool('auto_silent', autoSilent);
+    await p.setInt('auto_silent_min', autoSilentMinutes);
+    await p.setString('auto_silent_mode', autoSilentMode);
+    await p.setBool('jumuah_reminder', jumuahReminder);
+    await p.setBool('kahf_reminder', kahfReminder);
+    await p.setStringList('qaza_counts', [
+      for (final e in qaza.entries)
+        if (e.value > 0) '${e.key}:${e.value}',
+    ]);
+    await p.setInt('qaza_made_up', qazaPrayersMadeUp);
     await p.setInt('lastReadSurah', lastReadSurah);
     await p.setInt('lastReadAyah', lastReadAyah);
     await p.setStringList('bookmarks', bookmarks.toList());
@@ -917,6 +1016,66 @@ class AppState extends ChangeNotifier {
 
   void unmarkSurahDownloadedFor(String reciter, int surah) =>
       update(() => downloadedAyahSets.remove('$reciter:$surah'));
+
+  // ------------------------------------------------------------------
+  // Qaza (missed prayers) tracker.
+  // ------------------------------------------------------------------
+
+  /// Upper bound per prayer: 100 years of daily prayers.
+  static const qazaMax = 36600;
+
+  int qazaFor(String prayer) => qaza[prayer] ?? 0;
+
+  /// Every Qaza prayer still owed.
+  int get qazaTotal {
+    var n = 0;
+    for (final v in qaza.values) {
+      n += v;
+    }
+    return n;
+  }
+
+  /// Change the owed count for [prayer] by [delta] (never below 0).
+  void qazaAdjust(String prayer, int delta) {
+    if (!qazaPrayers.contains(prayer)) return;
+    update(() {
+      final next = (qazaFor(prayer) + delta).clamp(0, qazaMax).toInt();
+      if (next == 0) {
+        qaza.remove(prayer);
+      } else {
+        qaza[prayer] = next;
+      }
+    });
+  }
+
+  /// One Qaza of [prayer] was prayed: owed -1, made-up +1.
+  void qazaMakeUp(String prayer) {
+    if (qazaFor(prayer) <= 0) return;
+    update(() {
+      final next = qazaFor(prayer) - 1;
+      if (next <= 0) {
+        qaza.remove(prayer);
+      } else {
+        qaza[prayer] = next;
+      }
+      qazaPrayersMadeUp++;
+    });
+  }
+
+  /// Add [days] missed days: one of each of the five prayers per day,
+  /// plus Witr when [includeWitr].
+  void qazaAddDays(int days, {required bool includeWitr}) {
+    if (days <= 0) return;
+    update(() {
+      for (final name in qazaPrayers) {
+        if (name == 'Witr' && !includeWitr) continue;
+        qaza[name] = (qazaFor(name) + days).clamp(0, qazaMax).toInt();
+      }
+    });
+  }
+
+  /// Clear every owed count (the made-up total is kept).
+  void qazaReset() => update(() => qaza.clear());
 }
 
 /// Global app state singleton.
