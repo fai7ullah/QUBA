@@ -7,6 +7,7 @@ import '../audio.dart';
 import '../data.dart';
 import '../i18n.dart';
 import '../juz_data.dart';
+import '../quba_ornaments.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'notes_screen.dart';
@@ -167,6 +168,10 @@ class _QuranScreenState extends State<QuranScreen> {
 
   Widget _header(BuildContext context) {
     final p = QubaPalette.of(context);
+    return QubaPatternBackdrop(child: _headerRow(context, p));
+  }
+
+  Widget _headerRow(BuildContext context, QubaPalette p) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 8, 6),
       child: Row(
@@ -175,8 +180,9 @@ class _QuranScreenState extends State<QuranScreen> {
             child: Text(
               tr('quran'),
               style: TextStyle(
-                fontSize: 27,
-                fontWeight: FontWeight.w800,
+                fontFamily: QubaFonts.heading(context),
+                fontSize: QubaFonts.isSerif(context) ? 31 : 27,
+                fontWeight: FontWeight.w700,
                 color: p.ink,
               ),
             ),

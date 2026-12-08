@@ -8,6 +8,8 @@ import '../data.dart';
 import '../hadith/hadith_repo.dart';
 import '../i18n.dart';
 import '../prayer_service.dart';
+import '../quba_icons.dart';
+import '../quba_ornaments.dart';
 import '../rate_service.dart';
 import '../theme.dart';
 import '../translation_data.dart';
@@ -137,6 +139,28 @@ class _HomeScreenState extends State<HomeScreen> {
     final p = QubaPalette.of(context);
     final loc = MaterialLocalizations.of(context);
     final gregorian = loc.formatMediumDate(now);
+    final heading = QubaFonts.heading(context);
+    final serif = heading == QubaFonts.serif;
+    return QubaPatternBackdrop(
+      clip: false,
+      bleed: const EdgeInsets.fromLTRB(
+        QubaSpace.page,
+        QubaSpace.lg,
+        QubaSpace.page,
+        QubaSpace.sm,
+      ),
+      child: _greetingRow(context, p, now, gregorian, heading, serif),
+    );
+  }
+
+  Widget _greetingRow(
+    BuildContext context,
+    QubaPalette p,
+    DateTime now,
+    String gregorian,
+    String? heading,
+    bool serif,
+  ) {
     return Row(
       children: [
         Expanded(
@@ -148,17 +172,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 26,
+                  fontFamily: heading,
+                  fontSize: serif ? 30 : 26,
                   height: 1.15,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: -0.3,
+                  letterSpacing: serif ? 0 : -0.3,
                   color: p.ink,
                 ),
               ),
               const SizedBox(height: QubaSpace.xs),
               Row(
                 children: [
-                  Icon(Icons.nightlight_outlined, size: 15, color: p.gold),
+                  QubaIcon(QubaGlyph.moon, size: 16, color: p.gold),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
@@ -183,7 +208,7 @@ class _HomeScreenState extends State<HomeScreen> {
           radius: 22,
           padding: const EdgeInsets.all(10),
           onTap: () => widget.onGoTab(4),
-          child: Icon(Icons.settings_outlined, size: 22, color: p.accent),
+          child: QubaIcon(QubaGlyph.settings, size: 22, color: p.accent),
         ),
       ],
     );
@@ -521,9 +546,10 @@ class _HomeScreenState extends State<HomeScreen> {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 18,
+              fontFamily: QubaFonts.heading(context),
+              fontSize: QubaFonts.isSerif(context) ? 21 : 18,
               fontWeight: FontWeight.w700,
-              letterSpacing: -0.1,
+              letterSpacing: QubaFonts.isSerif(context) ? 0 : -0.1,
               color: p.ink,
             ),
           ),
@@ -600,10 +626,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: p.activeFill,
                   border: Border.all(color: p.gold.withValues(alpha: 0.4)),
                 ),
-                child: Icon(
-                  Icons.menu_book_outlined,
-                  size: 26,
-                  color: p.accent,
+                child: Center(
+                  child: QubaIcon(QubaGlyph.quran, size: 28, color: p.accent),
                 ),
               ),
               const SizedBox(width: QubaSpace.lg),
@@ -910,23 +934,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Four shortcut tiles: Quran, Qibla, Tasbih, Duas.
   Widget _shortcuts(BuildContext context) {
-    final items = <(IconData, String, VoidCallback)>[
-      (Icons.auto_stories_outlined, tr('quran'), () => widget.onGoTab(1)),
-      (
-        Icons.explore_outlined,
-        tr('qibla'),
-        () => widget.onOpenFeature('qibla'),
-      ),
-      (
-        Icons.radio_button_checked_outlined,
-        tr('tasbih'),
-        () => widget.onOpenFeature('tasbih'),
-      ),
-      (
-        Icons.volunteer_activism_outlined,
-        tr('duas'),
-        () => widget.onOpenFeature('duas'),
-      ),
+    final items = <(QubaGlyph, String, VoidCallback)>[
+      (QubaGlyph.quran, tr('quran'), () => widget.onGoTab(1)),
+      (QubaGlyph.qibla, tr('qibla'), () => widget.onOpenFeature('qibla')),
+      (QubaGlyph.tasbih, tr('tasbih'), () => widget.onOpenFeature('tasbih')),
+      (QubaGlyph.duas, tr('duas'), () => widget.onOpenFeature('duas')),
     ];
     return Row(
       key: const ValueKey('home-shortcuts'),
@@ -948,7 +960,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _shortcutTile(
     BuildContext context,
-    IconData icon,
+    QubaGlyph icon,
     String label,
     VoidCallback onTap,
   ) {
@@ -971,7 +983,7 @@ class _HomeScreenState extends State<HomeScreen> {
               color: p.activeFill,
               border: Border.all(color: p.gold.withValues(alpha: 0.35)),
             ),
-            child: Icon(icon, size: 23, color: p.accent),
+            child: Center(child: QubaIcon(icon, size: 25)),
           ),
           const SizedBox(height: QubaSpace.sm),
           FittedBox(
@@ -1048,14 +1060,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  IconData _categoryIcon(int index) => switch (index % 4) {
-    0 => Icons.menu_book_outlined,
-    1 => Icons.mosque_outlined,
-    2 => Icons.favorite_outline_rounded,
-    _ => Icons.spa_outlined,
+  QubaGlyph _categoryIcon(int index) => switch (index % 4) {
+    0 => QubaGlyph.quran,
+    1 => QubaGlyph.mosques,
+    2 => QubaGlyph.duas,
+    _ => QubaGlyph.names,
   };
 
-  Widget _hadithCategoryTile(QubaPalette p, IconData icon, String title) {
+  Widget _hadithCategoryTile(QubaPalette p, QubaGlyph icon, String title) {
     return GlassCard(
       radius: QubaRadius.lg,
       padding: const EdgeInsets.symmetric(
@@ -1074,7 +1086,7 @@ class _HomeScreenState extends State<HomeScreen> {
               border: Border.all(color: p.gold.withValues(alpha: 0.55)),
               color: p.gold.withValues(alpha: p.dark ? 0.10 : 0.08),
             ),
-            child: Icon(icon, size: 21, color: p.gold),
+            child: Center(child: QubaIcon(icon, size: 23)),
           ),
           const SizedBox(height: QubaSpace.sm),
           SizedBox(

@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'app_state.dart';
 import 'i18n.dart';
 import 'prayer_service.dart';
+import 'quba_icons.dart';
+import 'quba_ornaments.dart';
 import 'theme.dart';
 
 /// Shared QUBA widgets — the Golden Arch design system.
@@ -73,8 +75,12 @@ class _AmbientBackgroundPainter extends CustomPainter {
     // Gold glow top-end, emerald/mint glow lower-start.
     glow(Offset(w * 0.92, h * 0.06), w * 0.85, p.glowA);
     glow(Offset(w * 0.02, h * 0.62), w * 0.9, p.glowB);
-    // Extremely faint geometric lattice.
-    GeometricPatternPainter(color: p.pattern, step: 72).paint(canvas, size);
+    // Extremely faint girih (eight-point star) lattice.
+    GirihPatternPainter(
+      color: p.pattern,
+      cell: 72,
+      strokeWidth: 0.7,
+    ).paint(canvas, size);
   }
 
   @override
@@ -304,11 +310,17 @@ class GlassCard extends StatelessWidget {
 class GoldMedallionIcon extends StatelessWidget {
   const GoldMedallionIcon({
     super.key,
-    required this.icon,
+    this.icon,
+    this.glyph,
     this.size = 52,
     this.iconSize = 26,
-  });
-  final IconData icon;
+  }) : assert(icon != null || glyph != null);
+
+  /// Material fallback glyph (used when [glyph] is null).
+  final IconData? icon;
+
+  /// QUBA thin-line glyph; preferred over [icon] when set.
+  final QubaGlyph? glyph;
   final double size;
   final double iconSize;
 
@@ -335,7 +347,11 @@ class GoldMedallionIcon extends StatelessWidget {
           width: 1,
         ),
       ),
-      child: Icon(icon, size: iconSize * 0.92, color: p.accent),
+      child: Center(
+        child: glyph != null
+            ? QubaIcon(glyph!, size: iconSize, color: p.accent)
+            : Icon(icon, size: iconSize * 0.92, color: p.accent),
+      ),
     );
   }
 }
@@ -1060,6 +1076,22 @@ class TitleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
+    final heading = QubaFonts.heading(context);
+    final serif = heading == QubaFonts.serif;
+    // A faint girih lattice fades in behind the header from its top end.
+    return QubaPatternBackdrop(
+      clip: false,
+      bleed: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+      child: _row(context, p, heading, serif),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    QubaPalette p,
+    String? heading,
+    bool serif,
+  ) {
     return Row(
       children: [
         GlassCard(
@@ -1083,10 +1115,11 @@ class TitleRow extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 22,
+                  fontFamily: heading,
+                  fontSize: serif ? 25 : 22,
                   height: 1.2,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: -0.2,
+                  letterSpacing: serif ? 0 : -0.2,
                   color: p.ink,
                 ),
               ),
