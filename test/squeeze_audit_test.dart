@@ -16,8 +16,10 @@ import 'package:quba/reciters.dart';
 import 'package:quba/screens/calendar_screen.dart';
 import 'package:quba/screens/duas_screen.dart';
 import 'package:quba/screens/extras_screen.dart';
+import 'package:quba/screens/fasting_screen.dart';
 import 'package:quba/screens/home_screen.dart';
 import 'package:quba/screens/khatma_screen.dart';
+import 'package:quba/screens/mosques_screen.dart';
 import 'package:quba/screens/mushaf_screen.dart';
 import 'package:quba/screens/names_screen.dart';
 import 'package:quba/screens/notes_screen.dart';
@@ -32,6 +34,7 @@ import 'package:quba/screens/settings_screen.dart';
 import 'package:quba/screens/tasbih_screen.dart';
 import 'package:quba/screens/test_mode_screen.dart';
 import 'package:quba/screens/widget_screen.dart';
+import 'package:quba/screens/zakat_screen.dart';
 import 'package:quba/tafsir/tafsir_screen.dart';
 import 'package:quba/theme.dart';
 import 'package:quba/translation_data.dart';
@@ -369,6 +372,11 @@ void main() {
     'Notes': () => NotesScreen(onOpenReader: noopReader),
     'Search': () => SearchScreen(onOpenReader: noopReader, onOpenJuz: noopJuz),
     'Onboarding': () => OnboardingScreen(onDone: () {}),
+    'Fasting': () => const FastingScreen(),
+    'Zakat': () => const ZakatScreen(),
+    // No location plugin in tests, so this audits the "location
+    // unavailable" card with its action buttons.
+    'Mosques': () => const MosquesScreen(),
   };
 
   for (final entry in screens.entries) {
@@ -390,7 +398,16 @@ void main() {
   // The tightest screens in all five languages at the narrowest width:
   // their rows hold the longest translated labels (Farsi "Use my
   // location", Pashto/Urdu "Sunrise", Urdu weekday abbreviations).
-  for (final name in ['Home', 'Prayer', 'Quran', 'Settings', 'Extras']) {
+  for (final name in [
+    'Home',
+    'Prayer',
+    'Quran',
+    'Settings',
+    'Extras',
+    'Fasting',
+    'Zakat',
+    'Mosques',
+  ]) {
     for (final lang in ['ps', 'fa', 'ur']) {
       testWidgets('$name fits at 320px in $lang', (tester) async {
         await pumpScreen(

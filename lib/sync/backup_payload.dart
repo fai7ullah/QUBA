@@ -11,7 +11,9 @@ import '../app_state.dart';
 ///   "azkar_done": ["2026-11-21:morning"],
 ///   "khatma": {"days": 30, "start_global": 0, "start_day": 20750},
 ///   "tasbih_totals": {"subhanallah": 100},
-///   "last_read": {"surah": 2, "ayah": 5}
+///   "last_read": {"surah": 2, "ayah": 5},
+///   "fast_log": {"2026-12-07": "sunnah"},
+///   "qaza_owed_total": 4
 /// }
 /// ```
 ///
@@ -38,6 +40,8 @@ class BackupPayload {
         },
         'tasbih_totals': Map<String, int>.from(state.tasbihTotals),
         'last_read': {'surah': state.lastReadSurah, 'ayah': state.lastReadAyah},
+        'fast_log': Map<String, String>.from(state.fastLog),
+        'qaza_owed_total': state.qazaOwedTotal,
       };
     } catch (_) {
       return {};
@@ -65,6 +69,15 @@ class BackupPayload {
                     .hasMatch(e),
           )
           .toSet();
+
+      final fastLog = _stringMap(data['fast_log'])
+        ?..removeWhere(
+          (k, v) =>
+              !AppState.fastTypes.contains(v) ||
+              !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(k),
+        );
+      final qazaRaw = _asInt(data['qaza_owed_total']);
+      final qazaOwedTotal = qazaRaw != null && qazaRaw >= 0 ? qazaRaw : null;
 
       final khatma = data['khatma'];
       int? khatmaDays;
@@ -94,7 +107,9 @@ class BackupPayload {
           tasbihTotals != null ||
           azkarDone != null ||
           khatmaDays != null ||
-          lastSurah != null;
+          lastSurah != null ||
+          fastLog != null ||
+          qazaOwedTotal != null;
       if (!appliedAny) return false;
 
       state.update(() {
@@ -111,6 +126,8 @@ class BackupPayload {
         if (khatmaStartDay != null) state.khatmaStartDay = khatmaStartDay;
         if (lastSurah != null) state.lastReadSurah = lastSurah;
         if (lastAyah != null) state.lastReadAyah = lastAyah;
+        if (fastLog != null) state.fastLog = fastLog;
+        if (qazaOwedTotal != null) state.qazaOwedTotal = qazaOwedTotal;
       });
       return true;
     } catch (_) {

@@ -7,6 +7,7 @@ import '../i18n.dart';
 import '../prayer_calc.dart';
 import '../prayer_service.dart';
 import '../ramadan/ramadan_goals.dart';
+import 'fasting_screen.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -150,6 +151,14 @@ class _RamadanScreenState extends State<RamadanScreen> {
                     ] else ...[
                       _countdownCard(p, today, ramadanStart),
                     ],
+                    const SizedBox(height: 20),
+                    _fastingCard(
+                      p,
+                      today,
+                      inRamadan,
+                      ramadanStart,
+                      ramadanDays,
+                    ),
                     const SizedBox(height: 20),
                     SectionLabel(tr('ramadan_timetable')),
                     const SizedBox(height: 6),
@@ -320,6 +329,93 @@ class _RamadanScreenState extends State<RamadanScreen> {
               color: p.ink,
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------
+  // Fasting tracker link (+ "I fasted today" during Ramadan)
+  // ------------------------------------------------------------------
+
+  Widget _fastingCard(
+    QubaPalette p,
+    DateTime today,
+    bool inRamadan,
+    DateTime start,
+    int days,
+  ) {
+    // Ramadan fasts logged in the shown Ramadan (current or upcoming).
+    var logged = 0;
+    for (var i = 0; i < days; i++) {
+      if (appState.fastOn(start.add(Duration(days: i))) == 'ramadan') {
+        logged++;
+      }
+    }
+    final fastedToday = appState.fastOn(today) == 'ramadan';
+    return GlassCard(
+      onTap: () => Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const FastingScreen())),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const GoldMedallionIcon(
+                icon: Icons.restaurant_menu_rounded,
+                size: 44,
+                iconSize: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('fasting'),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: p.ink,
+                      ),
+                    ),
+                    Text(
+                      trf('ramadan_fasts_logged', {
+                        'done': logged,
+                        'total': days,
+                      }),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: p.muted),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: p.muted),
+            ],
+          ),
+          if (inRamadan) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr('ramadan_fasted_today'),
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: p.ink,
+                    ),
+                  ),
+                ),
+                GlassSwitch(
+                  value: fastedToday,
+                  onChanged: (v) =>
+                      appState.setFast(today, v ? 'ramadan' : null),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

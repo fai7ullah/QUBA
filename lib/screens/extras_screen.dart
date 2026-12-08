@@ -66,6 +66,28 @@ class ExtrasScreen extends StatelessWidget {
       Color(0xFFC9A45C),
       'calendar',
     ),
+    // Daily life (2026-12-07): fasting tracker, Zakat, nearby mosques.
+    (
+      Icons.restaurant_menu_rounded,
+      'fasting',
+      'fasting_desc',
+      Color(0xFF064A32),
+      'fasting',
+    ),
+    (
+      Icons.calculate_rounded,
+      'zakat',
+      'zakat_desc',
+      Color(0xFFC9A45C),
+      'zakat',
+    ),
+    (
+      Icons.near_me_rounded,
+      'mosques',
+      'mosques_desc',
+      Color(0xFF0B5F3B),
+      'mosques',
+    ),
     (
       Icons.wb_twilight_rounded,
       'azkar',
@@ -125,9 +147,9 @@ class ExtrasScreen extends StatelessWidget {
 
   /// Row index ranges per section (into [_rows]).
   static const _sections = [
-    ('extras_everyday', 0, 8),
-    ('extras_study', 8, 11),
-    ('extras_more', 11, 13),
+    ('extras_everyday', 0, 11),
+    ('extras_study', 11, 14),
+    ('extras_more', 14, 16),
   ];
 
   @override

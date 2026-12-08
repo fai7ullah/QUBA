@@ -8,6 +8,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'app_state.dart';
 import 'i18n.dart';
+import 'prayer_calc.dart';
 import 'prayer_service.dart';
 
 /// Result of a [NotificationService.scheduleAll] run. Scheduling never
@@ -345,6 +346,7 @@ class NotificationService {
     // Azkar reminders ride along with every prayer reschedule so they
     // follow the (possibly adjusted) prayer times.
     await scheduleAzkar(state);
+    await scheduleFasting(state);
     final result = ScheduleResult(
       scheduled: scheduled,
       failed: failed,
@@ -446,6 +448,92 @@ class NotificationService {
       }
     } catch (e) {
       debugPrint('QUBA: azkar scheduling failed: $e');
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Fasting reminders: the evening before Monday and Thursday.
+  // ------------------------------------------------------------------
+
+  static const _fastChannelId = 'fasting_reminders';
+
+  /// Fasting reminders use ids 4000 + day (day 0..13) — clear of the
+  /// prayer (1000..1065), Azkar (2000..2013) and test (7) ids.
+  static int fastingId(int day) => 4000 + day;
+  static const fastingDays = 14;
+
+  NotificationDetails _fastingDetails() {
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        _fastChannelId,
+        tr('fast_channel'),
+        channelDescription: tr('fast_channel_desc'),
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+      ),
+    );
+  }
+
+  /// True when fasting is not allowed on [date] (Eid al-Fitr, Eid
+  /// al-Adha and the days of Tashreeq), by the app's Hijri date.
+  static bool isForbiddenFastDay(DateTime date) {
+    final h = HijriDate.fromDate(date);
+    return (h.month == 10 && h.day == 1) ||
+        (h.month == 12 && h.day >= 10 && h.day <= 13);
+  }
+
+  /// When the reminder for the evening of [date] fires: 20 minutes
+  /// after Isha, but no later than 22:30 and never before Maghrib.
+  static DateTime fastingReminderTime(DateTime maghrib, DateTime isha) {
+    final day = DateTime(isha.year, isha.month, isha.day);
+    var at = isha.add(const Duration(minutes: 20));
+    final cap = day.add(const Duration(hours: 22, minutes: 30));
+    if (at.isAfter(cap) || at.day != day.day) at = cap;
+    if (!at.isAfter(maghrib)) at = maghrib.add(const Duration(minutes: 30));
+    return at;
+  }
+
+  /// (Re)schedules the next 14 days of Monday/Thursday fasting
+  /// reminders. Skipped when tomorrow is in Ramadan (already fasting)
+  /// or a day fasting is not allowed. Never throws; inexact is enough.
+  Future<void> scheduleFasting(AppState state) async {
+    try {
+      if (!_initialized) await init();
+      for (var day = 0; day < fastingDays; day++) {
+        try {
+          await _plugin.cancel(fastingId(day));
+        } catch (_) {}
+      }
+      if (!state.fastReminder) return;
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      for (var day = 0; day < fastingDays; day++) {
+        final date = today.add(Duration(days: day));
+        final tomorrow = date.add(const Duration(days: 1));
+        final wd = tomorrow.weekday;
+        if (wd != DateTime.monday && wd != DateTime.thursday) continue;
+        if (HijriDate.fromDate(tomorrow).month == 9) continue;
+        if (isForbiddenFastDay(tomorrow)) continue;
+        final list = PrayerService.dayList(date, state);
+        final at = fastingReminderTime(list[4].time, list[5].time);
+        if (!at.isAfter(now)) continue;
+        final monday = wd == DateTime.monday;
+        try {
+          await _plugin.zonedSchedule(
+            fastingId(day),
+            tr(monday ? 'fast_notif_mon_title' : 'fast_notif_thu_title'),
+            tr('fast_notif_body'),
+            tz.TZDateTime.from(at, tz.local),
+            _fastingDetails(),
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            payload: 'fasting',
+          );
+        } catch (_) {
+          // One failed reminder must not stop the others.
+        }
+      }
+    } catch (e) {
+      debugPrint('QUBA: fasting scheduling failed: $e');
     }
   }
 
