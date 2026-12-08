@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Full-screen Adhan screen (AdhanActivity): no action bar, cream
+         window while the code-built layout appears. -->
+    <style name="AdhanTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/quba_adhan_bg</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Activity</item>
+    </style>
+    <color name="quba_adhan_bg">#F8F0E5</color>
+</resources>

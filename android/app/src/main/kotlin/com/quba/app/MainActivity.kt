@@ -46,9 +46,44 @@ class MainActivity : FlutterActivity() {
                                 .put("raw", m["raw"] as? String ?: "")
                                 .put("title", m["title"] as? String ?: "")
                                 .put("body", m["body"] as? String ?: "")
+                                .put("prayer", m["prayer"] as? String ?: "")
+                                .put("time", m["time"] as? String ?: "")
                         )
                     }
                     result.success(AdhanAlarm.schedule(this, items))
+                }
+                "setUi" -> {
+                    val raw = call.argument<Map<String, Any?>>("ui") ?: emptyMap()
+                    val ui = HashMap<String, String>()
+                    for ((k, v) in raw) if (v is String) ui[k] = v
+                    AdhanAlarm.setUi(this, ui)
+                    result.success(true)
+                }
+                "countdown" -> {
+                    val raw = call.argument<List<Any?>>("items") ?: emptyList()
+                    val items = ArrayList<org.json.JSONObject>()
+                    for (r in raw) {
+                        val m = r as? Map<*, *> ?: continue
+                        val at = (m["at"] as? Number)?.toLong() ?: continue
+                        items.add(
+                            org.json.JSONObject()
+                                .put("at", at)
+                                .put("title", m["title"] as? String ?: "")
+                                .put("body", m["body"] as? String ?: "")
+                        )
+                    }
+                    result.success(
+                        PrayerCountdown.schedule(
+                            this,
+                            items,
+                            call.argument<String>("channelName") ?: "",
+                            call.argument<String>("channelDesc") ?: ""
+                        )
+                    )
+                }
+                "countdownDisable" -> {
+                    PrayerCountdown.disable(this)
+                    result.success(true)
                 }
                 "test" -> {
                     val item = org.json.JSONObject()
@@ -56,6 +91,8 @@ class MainActivity : FlutterActivity() {
                         .put("raw", call.argument<String>("raw") ?: "")
                         .put("title", call.argument<String>("title") ?: "")
                         .put("body", call.argument<String>("body") ?: "")
+                        .put("prayer", call.argument<String>("prayer") ?: "")
+                        .put("time", call.argument<String>("time") ?: "")
                     result.success(AdhanAlarm.scheduleTest(this, item))
                 }
                 "disable" -> {

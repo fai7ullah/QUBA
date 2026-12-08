@@ -365,6 +365,8 @@ class NotificationService {
     // Native Adhan first: QUBA plays the Adhan itself (alarm stream),
     // which OEM builds cannot mute the way they mute a channel sound.
     final nativeItems = <AdhanAlarmItem>[];
+    // Labels + theme for the native full-screen Adhan screen.
+    await AdhanAlarmBridge.instance.setUi(_adhanUi(state));
     for (var day = 0; day < 7; day++) {
       final date = now.add(Duration(days: day));
       for (final e in PrayerService.dayList(date, state)) {
@@ -377,6 +379,8 @@ class NotificationService {
             s.raw,
             trf('notif_title', {'prayer': trPrayer(e.name)}),
             trf('notif_body', {'prayer': trPrayer(e.name)}),
+            prayer: trPrayer(e.name),
+            time: PrayerService.formatTime(e.time),
           ),
         );
       }
@@ -472,6 +476,7 @@ class NotificationService {
     await schedulePreReminders(state, canExact: canExact);
     await scheduleFriday(state);
     await scheduleAutoSilent(state);
+    await scheduleCountdown(state);
     final result = ScheduleResult(
       scheduled: scheduled,
       failed: failed,
@@ -973,6 +978,65 @@ class NotificationService {
     }
   }
 
+  /// Labels and theme the native Adhan screen (AdhanActivity) shows.
+  static Map<String, String> _adhanUi(AppState state) => {
+    'stop': tr('adhan_stop'),
+    'snooze': tr('adhan_snooze'),
+    'snoozed': tr('adhan_snoozed'),
+    'heading': tr('adhan_screen_heading'),
+    'theme': state.themeMode.name,
+  };
+
+  // ------------------------------------------------------------------
+  // Live next-prayer countdown notification (native, PrayerCountdown.kt).
+  // ------------------------------------------------------------------
+
+  /// The prayers the countdown counts down to, in order, from [now]:
+  /// the five daily prayers (not Sunrise) of [days] still ahead.
+  static List<PrayerEntry> countdownEntries(
+    List<List<PrayerEntry>> days,
+    DateTime now,
+  ) => [
+    for (final day in days)
+      for (final e in day)
+        if (e.name != 'Sunrise' && e.time.isAfter(now)) e,
+  ];
+
+  /// Shows (or removes) the ongoing "Next: Asr 3:42 PM" notification
+  /// with a live countdown. It rolls to the next prayer natively, so the
+  /// next 7 days are handed over. Never throws.
+  Future<void> scheduleCountdown(AppState state) async {
+    try {
+      if (!state.prayerCountdownNotif) {
+        await AdhanAlarmBridge.instance.countdownDisable();
+        return;
+      }
+      final now = DateTime.now();
+      final days = [
+        for (var day = 0; day < 7; day++)
+          PrayerService.dayList(now.add(Duration(days: day)), state),
+      ];
+      final items = [
+        for (final e in countdownEntries(days, now))
+          CountdownItem(
+            e.time,
+            trf('countdown_notif_title', {
+              'prayer': trPrayer(e.name),
+              'time': PrayerService.formatTime(e.time),
+            }),
+            tr('countdown_notif_body'),
+          ),
+      ];
+      await AdhanAlarmBridge.instance.countdown(
+        items,
+        channelName: tr('countdown_channel'),
+        channelDesc: tr('countdown_channel_desc'),
+      );
+    } catch (e) {
+      debugPrint('QUBA: countdown scheduling failed: $e');
+    }
+  }
+
   /// Schedules a one-off test notification 1 minute from now so the
   /// user can verify alerts work without waiting for prayer time.
   /// Returns false when it could not be scheduled.
@@ -982,12 +1046,16 @@ class NotificationService {
       final canExact = await _canScheduleExact();
       // The test plays the Adhan chosen for the other prayers.
       final sound = AdhanSound.forPrayer('Dhuhr', appState.adhanVoice, 'same');
+      await AdhanAlarmBridge.instance.setUi(_adhanUi(appState));
+      final at = DateTime.now().add(const Duration(minutes: 1));
       final nativeOk = await AdhanAlarmBridge.instance.test(
         AdhanAlarmItem(
-          DateTime.now().add(const Duration(minutes: 1)),
+          at,
           sound.raw,
           tr('notif_test_title'),
           tr('notif_test_body'),
+          prayer: tr('adhan_screen_test'),
+          time: PrayerService.formatTime(at),
         ),
       );
       if (nativeOk) return true;

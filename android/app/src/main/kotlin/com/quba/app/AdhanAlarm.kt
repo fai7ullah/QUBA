@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.app.KeyguardManager
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -73,6 +74,59 @@ object AdhanAlarm {
 
     fun restoreAfterBoot(ctx: Context) {
         register(ctx, stored(ctx))
+        // A snoozed Adhan that has not played yet survives a reboot too.
+        val snoozed = item(ctx, SNOOZE_INDEX)
+        if (snoozed != null && snoozed.optLong("at", 0L) > System.currentTimeMillis()) {
+            val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val pi = pending(ctx, SNOOZE_INDEX, PendingIntent.FLAG_UPDATE_CURRENT)
+            if (pi != null) setAlarm(ctx, am, snoozed.optLong("at", 0L), pi)
+        }
+    }
+
+    /** Snoozed Adhan: its own slot (request code REQ_BASE + 98). */
+    const val SNOOZE_INDEX = 98
+    const val SNOOZE_MS = 5 * 60_000L
+
+    /** Re-plays [item] once, [SNOOZE_MS] from now. */
+    fun scheduleSnooze(ctx: Context, item: JSONObject): Boolean {
+        val copy = JSONObject(item.toString()).put("at", System.currentTimeMillis() + SNOOZE_MS)
+        prefs(ctx).edit().putString("snooze", copy.toString()).apply()
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pi = pending(ctx, SNOOZE_INDEX, PendingIntent.FLAG_UPDATE_CURRENT) ?: return false
+        return setAlarm(ctx, am, copy.optLong("at", 0L), pi)
+    }
+
+    /** The Adhan playing now (so Snooze works even from a fresh service). */
+    fun setCurrent(ctx: Context, item: JSONObject?) {
+        val e = prefs(ctx).edit()
+        if (item == null) e.remove("current") else e.putString("current", item.toString())
+        e.apply()
+    }
+
+    fun current(ctx: Context): JSONObject? = try {
+        prefs(ctx).getString("current", null)?.let { JSONObject(it) }
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * Localised labels and the app theme for the native Adhan screen and
+     * notification actions, sent from Dart ("setUi"). Keys: stop, snooze,
+     * snoozed, heading, theme ('light' | 'dark' | 'system').
+     */
+    fun setUi(ctx: Context, ui: Map<String, String>) {
+        val o = JSONObject()
+        for ((k, v) in ui) o.put(k, v)
+        prefs(ctx).edit().putString("ui", o.toString()).apply()
+    }
+
+    fun ui(ctx: Context, key: String, fallback: String): String {
+        return try {
+            val o = JSONObject(prefs(ctx).getString("ui", null) ?: return fallback)
+            o.optString(key, "").ifEmpty { fallback }
+        } catch (_: Exception) {
+            fallback
+        }
     }
 
     const val TEST_INDEX = 99
@@ -86,9 +140,10 @@ object AdhanAlarm {
     }
 
     fun item(ctx: Context, index: Int): JSONObject? {
-        if (index == TEST_INDEX) {
+        if (index == TEST_INDEX || index == SNOOZE_INDEX) {
+            val key = if (index == TEST_INDEX) "test" else "snooze"
             return try {
-                JSONObject(prefs(ctx).getString("test", null) ?: return null)
+                JSONObject(prefs(ctx).getString(key, null) ?: return null)
             } catch (_: Exception) {
                 null
             }
@@ -194,6 +249,9 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             .putExtra("raw", item.optString("raw"))
             .putExtra("title", item.optString("title"))
             .putExtra("body", item.optString("body"))
+            .putExtra("prayer", item.optString("prayer"))
+            .putExtra("time", item.optString("time"))
+            .putExtra("at", item.optLong("at", 0L))
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(svc)
@@ -210,7 +268,10 @@ class AdhanBootReceiver : BroadcastReceiver() {
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
-            "android.intent.action.QUICKBOOT_POWERON" -> AdhanAlarm.restoreAfterBoot(context)
+            "android.intent.action.QUICKBOOT_POWERON" -> {
+                AdhanAlarm.restoreAfterBoot(context)
+                PrayerCountdown.refresh(context)
+            }
         }
     }
 }
@@ -219,6 +280,14 @@ class AdhanService : Service() {
     companion object {
         const val ACTION_PLAY = "com.quba.app.ADHAN_PLAY"
         const val ACTION_STOP = "com.quba.app.ADHAN_STOP"
+        const val ACTION_SNOOZE = "com.quba.app.ADHAN_SNOOZE"
+
+        /** Sent (to this app only) when the Adhan stops for any reason. */
+        const val ACTION_ENDED = "com.quba.app.ADHAN_ENDED"
+
+        /** True while an Adhan is playing (read by [AdhanActivity]). */
+        @Volatile
+        var playing = false
         /** Silent channel: the sound comes from the player, not the channel. */
         const val CHANNEL = "prayer_adhan_player_v1"
         const val NOTIF_ID = 7790
@@ -228,6 +297,7 @@ class AdhanService : Service() {
     private var wake: PowerManager.WakeLock? = null
     private var lastTitle = ""
     private var lastBody = ""
+    private var current: JSONObject? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -236,11 +306,30 @@ class AdhanService : Service() {
             finish(keepAlert = false)
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_SNOOZE) {
+            val item = current ?: AdhanAlarm.current(this)
+            if (item != null) AdhanAlarm.scheduleSnooze(this, item)
+            finish(keepAlert = false)
+            return START_NOT_STICKY
+        }
         val title = intent?.getStringExtra("title").orEmpty().ifEmpty { "QUBA" }
         val body = intent?.getStringExtra("body").orEmpty()
         val raw = intent?.getStringExtra("raw").orEmpty()
+        val prayer = intent?.getStringExtra("prayer").orEmpty()
+        val time = intent?.getStringExtra("time").orEmpty()
+        val at = intent?.getLongExtra("at", 0L) ?: 0L
         lastTitle = title
         lastBody = body
+        val item = JSONObject()
+            .put("at", if (at > 0L) at else System.currentTimeMillis())
+            .put("raw", raw)
+            .put("title", title)
+            .put("body", body)
+            .put("prayer", prayer)
+            .put("time", time)
+        current = item
+        AdhanAlarm.setCurrent(this, item)
+        playing = true
         val notif = buildNotification(title, body, ongoing = true)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -255,11 +344,51 @@ class AdhanService : Service() {
                     .notify(NOTIF_ID + 1, buildNotification(title, body, ongoing = false))
             } catch (_: Exception) {
             }
+            playing = false
+            AdhanAlarm.setCurrent(this, null)
             stopSelf()
             return START_NOT_STICKY
         }
-        if (!play(raw)) finish()
+        if (!play(raw)) {
+            finish()
+        } else {
+            showScreenIfLocked()
+        }
         return START_NOT_STICKY
+    }
+
+    /** The full-screen Adhan screen (AdhanActivity) for this Adhan. */
+    private fun screenIntent(): Intent {
+        val item = current
+        return Intent(this, AdhanActivity::class.java)
+            .addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_NO_USER_ACTION or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            )
+            .putExtra("title", lastTitle)
+            .putExtra("body", lastBody)
+            .putExtra("prayer", item?.optString("prayer").orEmpty())
+            .putExtra("time", item?.optString("time").orEmpty())
+            .putExtra("at", item?.optLong("at", 0L) ?: 0L)
+    }
+
+    /**
+     * The notification's full-screen intent normally opens the screen on
+     * a locked phone. Some OEM builds (ColorOS) only show a heads-up, so
+     * when the phone is locked or the screen is off we also try to open
+     * it directly. Android 10+ may refuse a background start; that is
+     * fine, the notification is still there.
+     */
+    private fun showScreenIfLocked() {
+        try {
+            val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (km.isKeyguardLocked || !pm.isInteractive) {
+                startActivity(screenIntent())
+            }
+        } catch (_: Exception) {
+        }
     }
 
     private fun play(raw: String): Boolean {
@@ -321,6 +450,13 @@ class AdhanService : Service() {
             Intent(this, AdhanService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or immutable
         )
+        val snooze = PendingIntent.getService(
+            this, 7792,
+            Intent(this, AdhanService::class.java).setAction(ACTION_SNOOZE),
+            PendingIntent.FLAG_UPDATE_CURRENT or immutable
+        )
+        val stopLabel = AdhanAlarm.ui(this, "stop", "Stop")
+        val snoozeLabel = AdhanAlarm.ui(this, "snooze", "Snooze 5 min")
         val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, CHANNEL)
         } else {
@@ -339,7 +475,14 @@ class AdhanService : Service() {
                 if (ongoing) {
                     setDeleteIntent(stop)
                     setOngoing(true)
-                    addAction(Notification.Action.Builder(0, "Stop", stop).build())
+                    // Alarm-style: opens AdhanActivity over the lock screen.
+                    val screen = PendingIntent.getActivity(
+                        this@AdhanService, 7793, screenIntent(),
+                        PendingIntent.FLAG_UPDATE_CURRENT or immutable
+                    )
+                    setFullScreenIntent(screen, true)
+                    addAction(Notification.Action.Builder(0, stopLabel, stop).build())
+                    addAction(Notification.Action.Builder(0, snoozeLabel, snooze).build())
                 } else {
                     setAutoCancel(true)
                 }
@@ -360,7 +503,19 @@ class AdhanService : Service() {
         }
     }
 
+    /** Tells an open AdhanActivity that the Adhan is over. */
+    private fun announceEnded() {
+        playing = false
+        current = null
+        AdhanAlarm.setCurrent(this, null)
+        try {
+            sendBroadcast(Intent(ACTION_ENDED).setPackage(packageName))
+        } catch (_: Exception) {
+        }
+    }
+
     private fun finish(keepAlert: Boolean = true) {
+        announceEnded()
         stopPlayer()
         try {
             wake?.let { if (it.isHeld) it.release() }
@@ -385,6 +540,7 @@ class AdhanService : Service() {
     }
 
     override fun onDestroy() {
+        if (playing) announceEnded()
         stopPlayer()
         try {
             wake?.let { if (it.isHeld) it.release() }

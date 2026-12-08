@@ -1,4 +1,5 @@
 import 'app_state.dart'; // for the global appState singleton
+import 'i18n_adhan_screen.dart';
 import 'i18n_extra.dart';
 import 'i18n_prayer_extras.dart';
 
@@ -7831,6 +7832,7 @@ class QubaStrings {
   static final Map<String, Map<String, String>> _merged = {
     ..._strings,
     ...prayerExtrasStrings,
+    ...adhanScreenStrings,
   };
 
   /// The full dictionary (test-visible; also used by tools that audit coverage).
