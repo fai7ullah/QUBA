@@ -166,5 +166,34 @@ void main() {
       s.completeOnboarding();
       expect(s.onboardingDone, isTrue);
     });
+
+    test('fresh install shows onboarding', () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = AppState();
+      await s.load();
+      expect(s.onboardingDone, isFalse);
+    });
+
+    test('existing user with a saved location skips onboarding', () async {
+      SharedPreferences.setMockInitialValues({
+        'lat': 51.5,
+        'lng': -0.12,
+        'locationName': 'My location (GPS)',
+        'locationIsGps': true,
+      });
+      final s = AppState();
+      await s.load();
+      expect(s.onboardingDone, isTrue);
+    });
+
+    test('a stored onboarding flag always wins', () async {
+      SharedPreferences.setMockInitialValues({
+        'lat': 51.5,
+        'onboarding_done': false,
+      });
+      final s = AppState();
+      await s.load();
+      expect(s.onboardingDone, isFalse);
+    });
   });
 }

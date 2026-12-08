@@ -314,7 +314,11 @@ class AppState extends ChangeNotifier {
         p.getString('translation_id') ??
         ((p.getBool('showTranslation') ?? true) ? 'en.yusufali' : 'none');
     reciterId = p.getString('reciter_id') ?? 'ar.alafasy';
-    onboardingDone = p.getBool('onboarding_done') ?? false;
+    // No stored flag: an install from before onboarding existed. If it
+    // already saved a location, it is an existing user — skip the flow.
+    onboardingDone =
+        p.getBool('onboarding_done') ??
+        (p.containsKey('lat') || p.containsKey('locationName'));
     final logEntries = p.getStringList('prayer_log') ?? const [];
     final log = <String, Set<String>>{};
     for (final e in logEntries) {

@@ -1,16 +1,24 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../app_state.dart';
+import '../audio.dart';
+import '../homewidget/home_widget_service.dart';
 import '../i18n.dart';
 import '../notifications.dart';
+import '../prayer_native.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// First-run onboarding: four quick steps, skippable at every step.
-/// (1) language, (2) location, (3) prayer calculation, (4) Athan.
-/// Shown by main.dart when `!appState.onboardingDone`; finishing (any
-/// path) calls [AppState.completeOnboarding] then [onDone].
+/// First-run onboarding: three quick steps, skippable at every step.
+/// (1) language, (2) location (GPS or the Kabul default), (3) Adhan voice
+/// with preview + the notification permission.
+///
+/// Shown by main.dart when `!appState.onboardingDone`. Existing installs
+/// that already saved a location skip it (see [AppState.load]).
+/// Finishing (any path) calls [AppState.completeOnboarding] then [onDone].
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.onDone});
   final VoidCallback onDone;
@@ -19,8 +27,10 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
+enum _LocStatus { idle, locating, denied, failed }
+
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const int _steps = 4;
+  static const int _steps = 3;
   static const List<String> _fivePrayers = [
     'Fajr',
     'Dhuhr',
@@ -31,34 +41,77 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   final PageController _pageController = PageController();
   int _step = 0;
-  bool _locating = false;
+  _LocStatus _loc = _LocStatus.idle;
+
+  /// Live notification permission (null until the Adhan step queries it).
+  bool? _notifGranted;
+  bool _notifAsked = false;
+  bool _finishing = false;
 
   @override
   void dispose() {
+    unawaited(AdhanPreview.instance.stop());
     _pageController.dispose();
     super.dispose();
   }
 
-  void _finish() {
+  Future<void> _finish({bool askNotifications = false}) async {
+    if (_finishing) return;
+    _finishing = true;
+    unawaited(AdhanPreview.instance.stop());
+    // "Get started" on the last step asks for notifications if the user
+    // has not answered yet; Skip never pops a system dialog.
+    if (askNotifications && !_notifAsked && _notifGranted != true) {
+      try {
+        await NotificationService.instance.requestNotificationPermission();
+      } catch (_) {}
+    }
     appState.completeOnboarding();
     widget.onDone();
+    // Best-effort refresh with the chosen settings (never blocks).
+    unawaited(_reschedule());
+    unawaited(HomeWidgetService.update(appState));
   }
 
-  void _next() {
-    if (_step == _steps - 1) {
-      _finish();
-    } else {
-      _pageController.nextPage(
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOut,
-      );
+  Future<void> _reschedule() async {
+    try {
+      await NotificationService.instance.scheduleAll(appState);
+    } catch (_) {
+      // A failed schedule must not break onboarding.
     }
   }
 
+  void _goTo(int page) {
+    _pageController.animateToPage(
+      page,
+      duration: QubaMotion.slow,
+      curve: QubaMotion.curve,
+    );
+  }
+
+  void _next() {
+    qubaHaptic();
+    if (_step == _steps - 1) {
+      unawaited(_finish(askNotifications: true));
+    } else {
+      _goTo(_step + 1);
+    }
+  }
+
+  void _onPageChanged(int i) {
+    setState(() => _step = i);
+    if (i != 2) unawaited(AdhanPreview.instance.stop());
+    if (i == 2 && _notifGranted == null) unawaited(_refreshNotif());
+  }
+
+  // ---------------------------------------------------------------- location
+
   /// GPS like Settings does; on denial, timeout or any error the Kabul
-  /// defaults are kept silently — onboarding never blocks on location.
+  /// defaults are kept — onboarding never blocks on location.
   Future<void> _useGps() async {
-    setState(() => _locating = true);
+    if (_loc == _LocStatus.locating) return;
+    setState(() => _loc = _LocStatus.locating);
+    var status = _LocStatus.idle;
     try {
       var perm = await Geolocator.checkPermission();
       if (perm == LocationPermission.denied) {
@@ -66,6 +119,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       }
       if (perm == LocationPermission.denied ||
           perm == LocationPermission.deniedForever) {
+        status = _LocStatus.denied;
         return;
       }
       final pos = await Geolocator.getCurrentPosition(
@@ -79,11 +133,72 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         appState.locationName = 'My location (GPS)';
         appState.locationIsGps = true;
       });
-      await NotificationService.instance.scheduleAll(appState);
+      unawaited(_reschedule());
+      unawaited(HomeWidgetService.update(appState));
     } catch (_) {
-      // Silent fallback to the Kabul defaults.
+      status = _LocStatus.failed;
     } finally {
-      if (mounted) setState(() => _locating = false);
+      if (mounted) setState(() => _loc = status);
+    }
+    if (mounted && status == _LocStatus.idle && appState.locationIsGps) {
+      _goTo(2);
+    }
+  }
+
+  void _useKabul() {
+    appState.update(() {
+      appState.lat = AppState.kabulLat;
+      appState.lng = AppState.kabulLng;
+      appState.locationName = 'Kabul (default)';
+      appState.locationIsGps = false;
+    });
+    setState(() => _loc = _LocStatus.idle);
+    unawaited(_reschedule());
+    _goTo(2);
+  }
+
+  // ------------------------------------------------------------------- Adhan
+
+  Future<void> _refreshNotif() async {
+    try {
+      final s = await NotificationService.instance.permissionState();
+      if (mounted) setState(() => _notifGranted = s.notificationsEnabled);
+    } catch (_) {
+      // Unknown: keep the Allow button visible.
+    }
+  }
+
+  Future<void> _askNotif() async {
+    _notifAsked = true;
+    var ok = false;
+    try {
+      ok = await NotificationService.instance.requestNotificationPermission();
+    } catch (_) {}
+    if (mounted) setState(() => _notifGranted = ok);
+    if (ok) unawaited(_reschedule());
+  }
+
+  void _setVoice(String id) {
+    appState.update(() => appState.adhanVoice = id);
+    unawaited(_reschedule());
+  }
+
+  Future<void> _togglePreview(AdhanSound sound) async {
+    final preview = AdhanPreview.instance;
+    if (preview.playing.value == sound.id) {
+      await preview.stop();
+      return;
+    }
+    // The Quran player and the preview should not talk over each other.
+    try {
+      final player = AudioService.instance.player;
+      if (player.playing) await player.pause();
+    } catch (_) {}
+    final ok = await preview.play(sound);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(tr('adhan_preview_failed'))));
     }
   }
 
@@ -93,29 +208,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         appState.prayerNotify[name] = on;
       }
     });
-    try {
-      await NotificationService.instance.scheduleAll(appState);
-    } catch (_) {
-      // A failed schedule must not break onboarding.
-    }
-  }
-
-  Future<void> _setCalc(String method) async {
-    appState.update(() => appState.calcMethod = method);
-    try {
-      await NotificationService.instance.scheduleAll(appState);
-    } catch (_) {}
-  }
-
-  Future<void> _setAsr(bool hanafi) async {
-    appState.update(() => appState.asrHanafi = hanafi);
-    try {
-      await NotificationService.instance.scheduleAll(appState);
-    } catch (_) {}
+    await _reschedule();
   }
 
   bool get _athanOn =>
       _fivePrayers.every((n) => appState.prayerNotify[n] ?? false);
+
+  // ------------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {
@@ -124,51 +223,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: QubaBackground(
         child: SafeArea(
           child: AnimatedBuilder(
-            animation: appState,
+            animation: Listenable.merge([
+              appState,
+              AdhanPreview.instance.playing,
+            ]),
             builder: (context, _) => Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Row(
-                        children: [
-                          for (var i = 0; i < _steps; i++)
-                            Container(
-                              margin: const EdgeInsets.only(right: 6),
-                              width: 9,
-                              height: 9,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: i == _step ? p.emerald : p.cardBorder,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const Spacer(),
-                      TextButton(
-                        onPressed: _finish,
-                        child: Text(
-                          tr('onboard_skip'),
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: p.emerald,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  _topBar(p),
                   Expanded(
                     child: PageView(
                       controller: _pageController,
-                      onPageChanged: (i) => setState(() => _step = i),
+                      onPageChanged: _onPageChanged,
                       children: [
                         _languageStep(p),
                         _locationStep(p),
-                        _calcStep(p),
-                        _athanStep(p),
+                        _adhanStep(p),
                       ],
                     ),
                   ),
@@ -176,7 +248,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: _next,
+                      onPressed: _finishing ? null : _next,
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
@@ -203,32 +275,122 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  Widget _stepScroll(QubaPalette p, List<Widget> children) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(top: 8, bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
+  Widget _topBar(QubaPalette p) {
+    return SizedBox(
+      height: 48,
+      child: Row(
+        children: [
+          SizedBox(
+            width: 48,
+            child: AnimatedOpacity(
+              opacity: _step > 0 ? 1 : 0,
+              duration: QubaMotion.fast,
+              child: IconButton(
+                tooltip: tr('onboard_back'),
+                onPressed: _step > 0 ? () => _goTo(_step - 1) : null,
+                icon: Icon(Icons.arrow_back_rounded, color: p.ink),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Semantics(
+              label: trf('onboard_step', {'n': _step + 1, 'total': _steps}),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < _steps; i++)
+                    AnimatedContainer(
+                      duration: QubaMotion.medium,
+                      curve: QubaMotion.curve,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: i == _step ? 26 : 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(4),
+                        color: i == _step
+                            ? p.emerald
+                            : i < _step
+                            ? p.gold
+                            : p.cardBorder,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, maxWidth: 110),
+            child: TextButton(
+              onPressed: _finishing ? null : () => unawaited(_finish()),
+              child: Text(
+                tr('onboard_skip'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: p.emerald,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _stepTitle(QubaPalette p, String title, String body) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.w800,
-            color: p.ink,
+  Widget _stepScroll(List<Widget> children) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(top: 4, bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < children.length; i++)
+            QubaEntrance(index: i, child: children[i]),
+        ],
+      ),
+    );
+  }
+
+  /// Centred hero: a gold-ringed medallion, the title and the body.
+  Widget _hero(QubaPalette p, Widget medallion, String title, String body) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 22),
+      child: Column(
+        children: [
+          medallion,
+          const SizedBox(height: 18),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w800,
+              color: p.ink,
+              height: 1.2,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(body, style: TextStyle(fontSize: 15, color: p.muted, height: 1.5)),
-        const SizedBox(height: 20),
-      ],
+          const SizedBox(height: 8),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 15, color: p.muted, height: 1.5),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _iconMedallion(QubaPalette p, IconData icon) {
+    return Container(
+      width: 84,
+      height: 84,
+      padding: const EdgeInsets.all(5),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: p.gold.withValues(alpha: 0.55), width: 1),
+      ),
+      child: GoldMedallionIcon(icon: icon, size: 72, iconSize: 34),
     );
   }
 
@@ -246,6 +408,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: GlassCard(
         onTap: onTap,
+        borderColor: selected ? p.gold.withValues(alpha: 0.85) : null,
+        tint: selected ? p.activeFill.withValues(alpha: 0.55) : null,
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
         child: Row(
           children: [
@@ -273,9 +437,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ],
               ),
             ),
-            if (trailing != null)
-              trailing
-            else if (selected)
+            if (trailing != null) ...[const SizedBox(width: 8), trailing],
+            if (trailing == null && selected)
               Icon(Icons.check_circle_rounded, size: 24, color: p.emerald),
           ],
         ),
@@ -283,106 +446,215 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  // ---------------------------------------------------------------- step 1
+
   Widget _languageStep(QubaPalette p) {
-    return _stepScroll(p, [
-      _stepTitle(p, tr('onboard_welcome'), tr('onboard_welcome_body')),
+    return _stepScroll([
+      _hero(
+        p,
+        Container(
+          width: 92,
+          height: 92,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: p.gold.withValues(alpha: 0.7)),
+            boxShadow: [
+              BoxShadow(
+                color: p.shadow,
+                blurRadius: 18,
+                spreadRadius: -4,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(21),
+            child: Image.asset(
+              'assets/images/quba_logo_small.png',
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.medium,
+            ),
+          ),
+        ),
+        tr('onboard_welcome'),
+        tr('onboard_welcome_body'),
+      ),
       SectionLabel(tr('onboard_language')),
       const SizedBox(height: 12),
-      for (final lang in QubaStrings.allLangs)
-        _option(
-          p,
-          selected: appState.lang == lang,
-          icon: Icons.language_rounded,
-          title: QubaStrings.langNames[lang]!,
-          onTap: () => appState.update(() => appState.lang = lang),
-        ),
+      LayoutBuilder(
+        builder: (context, box) {
+          final w = (box.maxWidth - 10) / 2;
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final lang in QubaStrings.allLangs)
+                SizedBox(width: w, child: _langTile(p, lang)),
+            ],
+          );
+        },
+      ),
     ]);
   }
 
+  Widget _langTile(QubaPalette p, String lang) {
+    final selected = appState.lang == lang;
+    return GlassCard(
+      onTap: () => appState.update(() => appState.lang = lang),
+      radius: QubaRadius.md,
+      borderColor: selected ? p.gold.withValues(alpha: 0.85) : null,
+      tint: selected ? p.activeFill.withValues(alpha: 0.6) : null,
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              QubaStrings.langNames[lang]!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15.5,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: selected ? p.activeText : p.ink,
+              ),
+            ),
+          ),
+          AnimatedOpacity(
+            opacity: selected ? 1 : 0,
+            duration: QubaMotion.fast,
+            child: Icon(Icons.check_circle_rounded, size: 20, color: p.emerald),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------- step 2
+
   Widget _locationStep(QubaPalette p) {
-    return _stepScroll(p, [
-      _stepTitle(p, tr('onboard_location'), tr('onboard_location_body')),
+    final locating = _loc == _LocStatus.locating;
+    final message = switch (_loc) {
+      _LocStatus.denied => tr('onboard_location_denied'),
+      _LocStatus.failed => tr('onboard_location_failed'),
+      _ => null,
+    };
+    return _stepScroll([
+      _hero(
+        p,
+        _iconMedallion(p, Icons.location_on_rounded),
+        tr('onboard_location'),
+        tr('onboard_location_body'),
+      ),
+      GlassCard(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        child: Row(
+          children: [
+            Icon(Icons.place_rounded, color: p.gold, size: 26),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('onboard_location_current'),
+                    style: TextStyle(fontSize: 12.5, color: p.muted),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    trLocation(appState.locationName),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: p.ink,
+                    ),
+                  ),
+                  Text(
+                    '${appState.lat.toStringAsFixed(4)}, '
+                    '${appState.lng.toStringAsFixed(4)}',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(fontSize: 12.5, color: p.muted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
       _option(
         p,
         selected: appState.locationIsGps,
         icon: Icons.my_location_rounded,
         title: tr('onboard_location_gps'),
-        subtitle: appState.locationIsGps
-            ? trLocation(appState.locationName)
-            : null,
-        trailing: _locating
-            ? const SizedBox(
+        subtitle: tr('onboard_location_gps_sub'),
+        trailing: locating
+            ? SizedBox(
                 width: 22,
                 height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: p.emerald,
+                ),
               )
             : null,
-        onTap: _locating
-            ? () {}
-            : () async {
-                await _useGps();
-                if (mounted) _next();
-              },
+        onTap: () => unawaited(_useGps()),
       ),
       _option(
         p,
         selected: !appState.locationIsGps,
         icon: Icons.location_city_rounded,
         title: tr('onboard_location_default'),
-        onTap: _next,
+        subtitle: tr('onboard_location_default_sub'),
+        onTap: locating ? () {} : _useKabul,
       ),
+      if (message != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline_rounded, size: 18, color: p.gold),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: TextStyle(fontSize: 13.5, color: p.muted, height: 1.4),
+                ),
+              ),
+            ],
+          ),
+        ),
     ]);
   }
 
-  Widget _calcStep(QubaPalette p) {
-    return _stepScroll(p, [
-      _stepTitle(p, tr('onboard_calc'), tr('onboard_calc_body')),
-      SectionLabel(tr('calculation')),
-      const SizedBox(height: 12),
-      _option(
-        p,
-        selected: appState.calcMethod == 'mwl',
-        icon: Icons.public_rounded,
-        title: 'Muslim World League',
-        subtitle: "${trPrayer('Fajr')} 18° • ${trPrayer('Isha')} 17°",
-        onTap: () => _setCalc('mwl'),
-      ),
-      _option(
-        p,
-        selected: appState.calcMethod == 'karachi',
-        icon: Icons.school_rounded,
-        title: 'Univ. of Islamic Sciences, Karachi',
-        subtitle: "${trPrayer('Fajr')} 18° • ${trPrayer('Isha')} 18°",
-        onTap: () => _setCalc('karachi'),
-      ),
-      const SizedBox(height: 8),
-      SectionLabel(trPrayer('Asr')),
-      const SizedBox(height: 12),
-      _option(
-        p,
-        selected: appState.asrHanafi,
-        icon: Icons.light_mode_rounded,
-        title: tr('madhab_hanafi'),
-        subtitle: tr('asr_hanafi_sub'),
-        onTap: () => _setAsr(true),
-      ),
-      _option(
-        p,
-        selected: !appState.asrHanafi,
-        icon: Icons.light_mode_outlined,
-        title: tr('madhab_shafii'),
-        subtitle: tr('asr_shafii_sub'),
-        onTap: () => _setAsr(false),
-      ),
-    ]);
-  }
+  // ---------------------------------------------------------------- step 3
 
-  Widget _athanStep(QubaPalette p) {
-    return _stepScroll(p, [
-      _stepTitle(p, tr('onboard_athan'), tr('onboard_athan_body')),
+  Widget _adhanStep(QubaPalette p) {
+    final playing = AdhanPreview.instance.playing.value;
+    return _stepScroll([
+      _hero(
+        p,
+        _iconMedallion(p, Icons.mosque_rounded),
+        tr('onboard_adhan_title'),
+        tr('onboard_adhan_body'),
+      ),
+      for (final id in AppState.adhanVoices)
+        _option(
+          p,
+          selected: appState.adhanVoice == id,
+          icon: appState.adhanVoice == id
+              ? Icons.radio_button_checked_rounded
+              : Icons.radio_button_unchecked_rounded,
+          title: tr('adhan_voice_$id'),
+          onTap: () => _setVoice(id),
+          trailing: _previewButton(p, AdhanSound.byId(id), playing == id),
+        ),
+      const SizedBox(height: 4),
       GlassCard(
-        onTap: () => _setAthan(!_athanOn),
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
         child: Row(
           children: [
             Icon(
@@ -395,16 +667,115 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: Text(
                 tr('onboard_athan_on'),
                 style: TextStyle(
-                  fontSize: 16.5,
+                  fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: p.ink,
                 ),
               ),
             ),
-            GlassSwitch(value: _athanOn, onChanged: _setAthan),
+            GlassSwitch(
+              value: _athanOn,
+              onChanged: (v) => unawaited(_setAthan(v)),
+            ),
           ],
         ),
       ),
+      const SizedBox(height: 12),
+      _notifCard(p),
     ]);
+  }
+
+  Widget _previewButton(QubaPalette p, AdhanSound sound, bool isPlaying) {
+    return Tooltip(
+      message: isPlaying ? tr('onboard_stop') : tr('onboard_preview'),
+      child: InkResponse(
+        radius: 24,
+        onTap: () => unawaited(_togglePreview(sound)),
+        child: AnimatedContainer(
+          duration: QubaMotion.fast,
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isPlaying ? p.emerald : p.activeFill,
+            border: Border.all(color: p.gold.withValues(alpha: 0.6)),
+          ),
+          child: Icon(
+            isPlaying ? Icons.stop_rounded : Icons.play_arrow_rounded,
+            size: 24,
+            color: isPlaying ? p.onEmerald : p.activeText,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _notifCard(QubaPalette p) {
+    final granted = _notifGranted == true;
+    final denied = _notifAsked && _notifGranted == false;
+    return GlassCard(
+      tint: granted ? p.activeFill.withValues(alpha: 0.5) : null,
+      borderColor: p.gold.withValues(alpha: 0.6),
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Icon(
+            granted ? Icons.verified_rounded : Icons.notifications_none_rounded,
+            size: 26,
+            color: granted ? p.emerald : p.gold,
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  granted
+                      ? tr('onboard_notif_granted')
+                      : tr('onboard_notif_title'),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: p.ink,
+                  ),
+                ),
+                if (!granted) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    denied
+                        ? tr('onboard_notif_denied')
+                        : tr('onboard_notif_body'),
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: p.muted,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (!granted && !denied) ...[
+            const SizedBox(width: 10),
+            FilledButton(
+              onPressed: () => unawaited(_askNotif()),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: Text(
+                tr('onboard_notif_allow'),
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
