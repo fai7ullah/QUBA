@@ -14,6 +14,10 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- Auto-silent during prayer (off by default): changing the ringer
+         mode needs Do Not Disturb access, which the user grants in the
+         system settings page QUBA opens from Settings. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
 
     <application
         android:label="QUBA"
@@ -54,6 +58,17 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Auto-silent during prayer: AlarmManager start/end receivers
+             (see SilentMode.kt) and re-registration after a reboot. -->
+        <receiver android:exported="false" android:name=".SilentModeReceiver" />
+        <receiver android:exported="false" android:name=".SilentModeBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
 

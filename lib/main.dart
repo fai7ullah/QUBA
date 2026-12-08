@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -12,6 +11,7 @@ import 'notifications.dart';
 import 'tafsir/tafsir_screen.dart';
 import 'translation_data.dart';
 import 'wordbyword/wordbyword_screen.dart';
+import 'screens/adhan_settings_screen.dart';
 import 'screens/azkar_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/duas_screen.dart';
@@ -23,6 +23,7 @@ import 'screens/names_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/prayer_screen.dart';
 import 'screens/progress_screen.dart';
+import 'screens/qaza_screen.dart';
 import 'screens/qibla_screen.dart';
 import 'screens/quran_screen.dart';
 import 'screens/ramadan_screen.dart';
@@ -195,6 +196,10 @@ class _ShellState extends State<Shell> {
         return const AzkarScreen();
       case 'progress':
         return const ProgressScreen();
+      case 'qaza':
+        return const QazaScreen();
+      case 'adhan_settings':
+        return const AdhanSettingsScreen();
       default:
         return const QiblaScreen();
     }

@@ -175,7 +175,10 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     if (!QuranRepository.instance.indopakAvailable)
                       Padding(
-                        padding: const EdgeInsetsDirectional.only(top: 6, start: 4),
+                        padding: const EdgeInsetsDirectional.only(
+                          top: 6,
+                          start: 4,
+                        ),
                         child: Text(
                           tr('indopak_unavailable'),
                           style: TextStyle(fontSize: 12, color: p.muted),
@@ -453,6 +456,51 @@ class SettingsScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                const SizedBox(height: 4),
+                // Adhan voice, pre-prayer reminder, auto-silent and
+                // Friday reminders live on their own screen.
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => onOpenFeature('adhan_settings'),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        children: [
+                          Icon(Icons.campaign_rounded, color: p.accent),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  tr('adhan_settings_title'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: p.ink,
+                                  ),
+                                ),
+                                Text(
+                                  tr('adhan_settings_desc'),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: p.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(Icons.chevron_right_rounded, color: p.muted),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 6),
                 Text(
                   tr('exact_alarm_note'),

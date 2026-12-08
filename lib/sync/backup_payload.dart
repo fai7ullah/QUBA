@@ -11,7 +11,8 @@ import '../app_state.dart';
 ///   "azkar_done": ["2026-11-21:morning"],
 ///   "khatma": {"days": 30, "start_global": 0, "start_day": 20750},
 ///   "tasbih_totals": {"subhanallah": 100},
-///   "last_read": {"surah": 2, "ayah": 5}
+///   "last_read": {"surah": 2, "ayah": 5},
+///   "qaza": {"counts": {"Fajr": 12, "Witr": 3}, "made_up": 40}
 /// }
 /// ```
 ///
@@ -38,6 +39,13 @@ class BackupPayload {
         },
         'tasbih_totals': Map<String, int>.from(state.tasbihTotals),
         'last_read': {'surah': state.lastReadSurah, 'ayah': state.lastReadAyah},
+        'qaza': {
+          'counts': {
+            for (final e in state.qaza.entries)
+              if (e.value > 0) e.key: e.value,
+          },
+          'made_up': state.qazaMadeUp,
+        },
       };
     } catch (_) {
       return {};
@@ -86,7 +94,25 @@ class BackupPayload {
         if (a != null && a >= 1) lastAyah = a;
       }
 
+      final qazaRaw = data['qaza'];
+      Map<String, int>? qazaCounts;
+      int? qazaMadeUp;
+      if (qazaRaw is Map) {
+        final counts = _intMap(qazaRaw['counts']);
+        if (counts != null) {
+          qazaCounts = {
+            for (final e in counts.entries)
+              if (AppState.qazaPrayers.contains(e.key) && e.value > 0)
+                e.key: e.value.clamp(0, AppState.qazaMax).toInt(),
+          };
+        }
+        final made = _asInt(qazaRaw['made_up']);
+        if (made != null && made >= 0) qazaMadeUp = made;
+      }
+
       appliedAny =
+          qazaCounts != null ||
+          qazaMadeUp != null ||
           bookmarks != null ||
           notes != null ||
           prayerLog != null ||
@@ -111,6 +137,8 @@ class BackupPayload {
         if (khatmaStartDay != null) state.khatmaStartDay = khatmaStartDay;
         if (lastSurah != null) state.lastReadSurah = lastSurah;
         if (lastAyah != null) state.lastReadAyah = lastAyah;
+        if (qazaCounts != null) state.qaza = qazaCounts;
+        if (qazaMadeUp != null) state.qazaMadeUp = qazaMadeUp;
       });
       return true;
     } catch (_) {

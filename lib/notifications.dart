@@ -8,6 +8,8 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'app_state.dart';
 import 'i18n.dart';
+import 'prayer_extras.dart';
+import 'prayer_native.dart';
 import 'prayer_service.dart';
 
 /// Result of a [NotificationService.scheduleAll] run. Scheduling never
@@ -57,7 +59,9 @@ class NotificationPermissionState {
 ///   permission state in Settings, never fails silently, falls back to
 ///   inexact scheduling when exact alarms are denied, and offers a
 ///   1-minute test notification.
-/// - The notification sound is the Adhan (channel prayer_athan_v2).
+/// - The notification sound is the Adhan the user picked (Settings >
+///   Adhan & prayer alerts): one channel per sound, see [AdhanSound]
+///   (the default voice keeps channel prayer_athan_v4).
 ///   Android locks a channel's sound at first creation, so the new
 ///   sound needed a NEW channel id — changing the file alone would not
 ///   have changed the sound on existing installs.
@@ -238,15 +242,23 @@ class NotificationService {
     }
   }
 
-  NotificationDetails _details() {
+  /// Channel name for one Adhan voice. The default voice keeps the
+  /// original name so existing installs see no change.
+  String _channelName(AdhanSound sound) => sound.id == 'default'
+      ? tr('notif_channel')
+      : '${tr('notif_channel')} · ${tr(sound.labelKey)}';
+
+  /// Alert details for the Adhan sound [s]. One channel per sound: Android locks a
+  /// channel's sound when it is created.
+  NotificationDetails _details(AdhanSound s) {
     return NotificationDetails(
       android: AndroidNotificationDetails(
-        _channelId,
-        tr('notif_channel'),
+        s.id == 'default' ? _channelId : s.channelId,
+        _channelName(s),
         channelDescription: tr('notif_channel_desc'),
         importance: Importance.max,
         priority: Priority.high,
-        sound: const RawResourceAndroidNotificationSound('athan_adhan'),
+        sound: RawResourceAndroidNotificationSound(s.raw),
         playSound: true,
         enableVibration: true,
         audioAttributesUsage: AudioAttributesUsage.alarm,
@@ -254,6 +266,32 @@ class NotificationService {
         visibility: NotificationVisibility.public,
       ),
     );
+  }
+
+  /// Creates the channel for [sound] up front (idempotent), so its sound
+  /// and alarm audio usage are fixed before the first alert fires.
+  Future<void> _ensureAdhanChannel(AdhanSound sound) async {
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) return;
+    try {
+      await android.createNotificationChannel(
+        AndroidNotificationChannel(
+          sound.id == 'default' ? _channelId : sound.channelId,
+          _channelName(sound),
+          description: tr('notif_channel_desc'),
+          importance: Importance.max,
+          playSound: true,
+          sound: RawResourceAndroidNotificationSound(sound.raw),
+          enableVibration: true,
+          audioAttributesUsage: AudioAttributesUsage.alarm,
+        ),
+      );
+    } catch (e) {
+      debugPrint('QUBA: channel ${sound.channelId} failed: $e');
+    }
   }
 
   /// Cancel the prayer alerts (ids 1000..1065) without touching the
@@ -277,6 +315,18 @@ class NotificationService {
     await _cancelPrayerAlerts();
     final canExact = await _canScheduleExact();
     final now = DateTime.now();
+    final mainSound = AdhanSound.forPrayer(
+      'Dhuhr',
+      state.adhanVoice,
+      state.fajrAdhanVoice,
+    );
+    final fajrSound = AdhanSound.forPrayer(
+      'Fajr',
+      state.adhanVoice,
+      state.fajrAdhanVoice,
+    );
+    await _ensureAdhanChannel(mainSound);
+    if (fajrSound.id != mainSound.id) await _ensureAdhanChannel(fajrSound);
     var scheduled = 0;
     var failed = 0;
     var exactUsed = false;
@@ -291,6 +341,7 @@ class NotificationService {
         final when = tz.TZDateTime.from(e.time, tz.local);
         final title = trf('notif_title', {'prayer': trPrayer(e.name)});
         final body = trf('notif_body', {'prayer': trPrayer(e.name)});
+        final details = _details(e.name == 'Fajr' ? fajrSound : mainSound);
         var done = false;
         // Alarm-clock mode first: Android and OEM battery savers
         // (ColorOS, MIUI) treat it like the Clock app's alarms and
@@ -302,7 +353,7 @@ class NotificationService {
               title,
               body,
               when,
-              _details(),
+              details,
               androidScheduleMode: AndroidScheduleMode.alarmClock,
               payload: e.name,
             );
@@ -317,7 +368,7 @@ class NotificationService {
               title,
               body,
               when,
-              _details(),
+              details,
               androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
               payload: e.name,
             );
@@ -336,7 +387,7 @@ class NotificationService {
               title,
               body,
               when,
-              _details(),
+              details,
               androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
               payload: e.name,
             );
@@ -351,6 +402,11 @@ class NotificationService {
     // Azkar reminders ride along with every prayer reschedule so they
     // follow the (possibly adjusted) prayer times.
     await scheduleAzkar(state);
+    // Prayer extras follow the same times: heads-up reminders, Friday
+    // reminders and the auto-silent windows.
+    await schedulePreReminders(state, canExact: canExact);
+    await scheduleFriday(state);
+    await scheduleAutoSilent(state);
     final result = ScheduleResult(
       scheduled: scheduled,
       failed: failed,
@@ -455,6 +511,188 @@ class NotificationService {
     }
   }
 
+  // ------------------------------------------------------------------
+  // Pre-prayer reminders (ids 5000..5065).
+  // ------------------------------------------------------------------
+
+  static const _preChannelId = 'prayer_pre_reminder_v1';
+
+  NotificationDetails _preDetails() {
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        _preChannelId,
+        tr('pre_reminder_channel'),
+        channelDescription: tr('pre_reminder_channel_desc'),
+        importance: Importance.high,
+        priority: Priority.high,
+        category: AndroidNotificationCategory.reminder,
+        visibility: NotificationVisibility.public,
+      ),
+    );
+  }
+
+  /// (Re)schedules a heads-up [AppState.preReminderMinutes] before each
+  /// enabled prayer alert for the next 7 days. Never throws.
+  Future<void> schedulePreReminders(
+    AppState state, {
+    required bool canExact,
+  }) async {
+    try {
+      if (!_initialized) await init();
+      for (var day = 0; day < 7; day++) {
+        for (var i = 0; i < 6; i++) {
+          try {
+            await _plugin.cancel(PrayerExtras.preReminderId(day, i));
+          } catch (_) {}
+        }
+      }
+      final minutes = state.preReminderMinutes;
+      if (minutes <= 0) return;
+      final now = DateTime.now();
+      for (var day = 0; day < 7; day++) {
+        final entries = PrayerService.dayList(
+          now.add(Duration(days: day)),
+          state,
+        );
+        for (var i = 0; i < entries.length; i++) {
+          final e = entries[i];
+          if (state.prayerNotify[e.name] != true) continue;
+          final at = PrayerExtras.preReminderTime(e.time, minutes);
+          if (!at.isAfter(now)) continue;
+          try {
+            await _plugin.zonedSchedule(
+              PrayerExtras.preReminderId(day, i),
+              trf('pre_reminder_title', {'prayer': trPrayer(e.name)}),
+              trf('pre_reminder_body', {
+                'prayer': trPrayer(e.name),
+                'minutes': minutes,
+              }),
+              tz.TZDateTime.from(at, tz.local),
+              _preDetails(),
+              androidScheduleMode: canExact
+                  ? AndroidScheduleMode.exactAllowWhileIdle
+                  : AndroidScheduleMode.inexactAllowWhileIdle,
+              payload: 'pre_${e.name}',
+            );
+          } catch (_) {
+            // One failed reminder must not stop the others.
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('QUBA: pre-reminder scheduling failed: $e');
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Friday: Jumu'ah + Surah Al-Kahf (ids 5100..5110).
+  // ------------------------------------------------------------------
+
+  static const _fridayChannelId = 'friday_reminders_v1';
+
+  NotificationDetails _fridayDetails() {
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        _fridayChannelId,
+        tr('friday_channel'),
+        channelDescription: tr('friday_channel_desc'),
+        importance: Importance.high,
+        priority: Priority.high,
+        category: AndroidNotificationCategory.reminder,
+      ),
+    );
+  }
+
+  /// (Re)schedules the Jumu'ah and Al-Kahf reminders for the Fridays in
+  /// the next two weeks. Never throws.
+  Future<void> scheduleFriday(AppState state) async {
+    try {
+      if (!_initialized) await init();
+      for (
+        var id = PrayerExtras.fridayBase;
+        id <= PrayerExtras.fridayLast;
+        id++
+      ) {
+        try {
+          await _plugin.cancel(id);
+        } catch (_) {}
+      }
+      if (!state.jumuahReminder && !state.kahfReminder) return;
+      final now = DateTime.now();
+      var week = 0;
+      for (var day = 0; day < PrayerExtras.fridayHorizonDays; day++) {
+        final date = now.add(Duration(days: day));
+        if (date.weekday != DateTime.friday) continue;
+        final list = PrayerService.dayList(date, state);
+        DateTime timeOf(String name) =>
+            list.firstWhere((e) => e.name == name).time;
+        final jobs = [
+          if (state.jumuahReminder)
+            (
+              PrayerExtras.jumuahId(week),
+              PrayerExtras.jumuahTime(timeOf('Dhuhr')),
+              'jumuah_notif_title',
+              'jumuah_notif_body',
+              'jumuah',
+            ),
+          if (state.kahfReminder)
+            (
+              PrayerExtras.kahfId(week),
+              PrayerExtras.kahfTime(timeOf('Sunrise')),
+              'kahf_notif_title',
+              'kahf_notif_body',
+              'kahf',
+            ),
+        ];
+        for (final j in jobs) {
+          if (!j.$2.isAfter(now)) continue;
+          try {
+            await _plugin.zonedSchedule(
+              j.$1,
+              tr(j.$3),
+              tr(j.$4),
+              tz.TZDateTime.from(j.$2, tz.local),
+              _fridayDetails(),
+              androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+              payload: j.$5,
+            );
+          } catch (_) {}
+        }
+        week++;
+        if (week > 4) break;
+      }
+    } catch (e) {
+      debugPrint('QUBA: Friday scheduling failed: $e');
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Auto-silent during prayer (native AlarmManager, see SilentMode.kt).
+  // ------------------------------------------------------------------
+
+  /// Hands the next 7 days of silent windows to the platform, or turns
+  /// the feature off there (restoring the ringer if a window is
+  /// active). Never throws.
+  Future<void> scheduleAutoSilent(AppState state) async {
+    try {
+      if (!state.autoSilent) {
+        await SilentModeBridge.instance.disable();
+        return;
+      }
+      final now = DateTime.now();
+      final days = [
+        for (var day = 0; day < 7; day++)
+          PrayerService.dayList(now.add(Duration(days: day)), state),
+      ];
+      await SilentModeBridge.instance.schedule(
+        PrayerExtras.silentWindows(days, now, state.autoSilentMinutes),
+        state.autoSilentMode,
+      );
+    } catch (e) {
+      debugPrint('QUBA: auto-silent scheduling failed: $e');
+    }
+  }
+
   /// Schedules a one-off test notification 1 minute from now so the
   /// user can verify alerts work without waiting for prayer time.
   /// Returns false when it could not be scheduled.
@@ -462,12 +700,15 @@ class NotificationService {
     if (!_initialized) await init();
     try {
       final canExact = await _canScheduleExact();
+      // The test plays the Adhan chosen for the other prayers.
+      final sound = AdhanSound.forPrayer('Dhuhr', appState.adhanVoice, 'same');
+      await _ensureAdhanChannel(sound);
       await _plugin.zonedSchedule(
         testNotificationId,
         tr('notif_test_title'),
         tr('notif_test_body'),
         tz.TZDateTime.now(tz.local).add(const Duration(minutes: 1)),
-        _details(),
+        _details(sound),
         androidScheduleMode: canExact
             ? AndroidScheduleMode.alarmClock
             : AndroidScheduleMode.inexactAllowWhileIdle,
