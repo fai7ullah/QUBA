@@ -175,7 +175,10 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     if (!QuranRepository.instance.indopakAvailable)
                       Padding(
-                        padding: const EdgeInsetsDirectional.only(top: 6, start: 4),
+                        padding: const EdgeInsetsDirectional.only(
+                          top: 6,
+                          start: 4,
+                        ),
                         child: Text(
                           tr('indopak_unavailable'),
                           style: TextStyle(fontSize: 12, color: p.muted),
@@ -250,6 +253,39 @@ class SettingsScreen extends StatelessWidget {
                   label: appState.arabicFontSize.round().toString(),
                   onChanged: (v) =>
                       appState.update(() => appState.arabicFontSize = v),
+                ),
+                Row(
+                  children: [
+                    Icon(Icons.format_size_rounded, color: p.accent),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        tr('translation_text_size'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: p.ink,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${appState.translationFontSize.round()}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: p.ink,
+                      ),
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: appState.translationFontSize,
+                  min: 12,
+                  max: 26,
+                  divisions: 14,
+                  label: appState.translationFontSize.round().toString(),
+                  onChanged: (v) =>
+                      appState.update(() => appState.translationFontSize = v),
                 ),
                 // Reciter: label-above-control, like Theme — the
                 // dropdown holds long names ("Abdul Basit Abdul Samad")
@@ -466,6 +502,8 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
           ),
+          _section(context, tr('daily_reading')),
+          const _DailyReadingCard(),
           _section(context, tr('features')),
           GlassCard(
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
@@ -853,6 +891,177 @@ class _NotificationStatusCardState extends State<_NotificationStatusCard> {
             ],
           ),
       ],
+    );
+  }
+}
+
+/// Daily reading: the reading goal (verses per day), the gentle evening
+/// reminder when it is not met yet, and the verse-of-the-day morning
+/// notification. Every change reschedules its own notifications.
+class _DailyReadingCard extends StatelessWidget {
+  const _DailyReadingCard();
+
+  static const goals = [5, 10, 20, 50, 100];
+
+  Future<void> _pickTime(
+    BuildContext context,
+    int minutes,
+    void Function(int) apply,
+  ) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
+    );
+    if (picked == null) return;
+    apply(picked.hour * 60 + picked.minute);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = QubaPalette.of(context);
+    final loc = MaterialLocalizations.of(context);
+    String fmt(int m) =>
+        loc.formatTimeOfDay(TimeOfDay(hour: m ~/ 60, minute: m % 60));
+
+    Widget switchRow({
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required bool value,
+      required ValueChanged<bool> onChanged,
+    }) {
+      return Row(
+        children: [
+          Icon(icon, color: p.accent),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w600, color: p.ink),
+                ),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, color: p.muted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          GlassSwitch(value: value, onChanged: onChanged),
+        ],
+      );
+    }
+
+    Widget timeRow(int minutes, void Function(int) apply) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(start: 36, top: 4),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.schedule_rounded, size: 18),
+            label: Text(
+              '${tr('reminder_time')}: ${fmt(minutes)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onPressed: () => _pickTime(context, minutes, apply),
+          ),
+        ),
+      );
+    }
+
+    void rescheduleGoal() =>
+        NotificationService.instance.scheduleGoalReminder(appState);
+    void rescheduleVotd() =>
+        NotificationService.instance.scheduleVerseOfDay(appState);
+
+    return GlassCard(
+      key: const ValueKey('settings-daily-reading'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.flag_circle_rounded, color: p.accent),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  tr('daily_goal'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w600, color: p.ink),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  trf('goal_ayahs_n', {'n': appState.dailyGoalAyahs}),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: p.muted),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          GlassSegmentedControl<int>(
+            segments: [
+              for (final g in goals) GlassSegment(value: g, label: '$g'),
+            ],
+            selected: goals.contains(appState.dailyGoalAyahs)
+                ? appState.dailyGoalAyahs
+                : 10,
+            onChanged: (v) {
+              appState.setDailyGoal(v);
+              rescheduleGoal();
+            },
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tr('goal_how_counted'),
+            style: TextStyle(fontSize: 12.5, color: p.muted),
+          ),
+          const SizedBox(height: 14),
+          switchRow(
+            icon: Icons.nights_stay_rounded,
+            title: tr('goal_reminder'),
+            subtitle: tr('goal_reminder_hint'),
+            value: appState.goalReminderOn,
+            onChanged: (v) {
+              appState.update(() => appState.goalReminderOn = v);
+              rescheduleGoal();
+            },
+          ),
+          if (appState.goalReminderOn)
+            timeRow(appState.goalReminderMinutes, (m) {
+              appState.update(() => appState.goalReminderMinutes = m);
+              rescheduleGoal();
+            }),
+          const SizedBox(height: 14),
+          switchRow(
+            icon: Icons.auto_awesome_rounded,
+            title: tr('votd_title'),
+            subtitle: tr('votd_notify_hint'),
+            value: appState.votdNotify,
+            onChanged: (v) {
+              appState.update(() => appState.votdNotify = v);
+              rescheduleVotd();
+            },
+          ),
+          if (appState.votdNotify)
+            timeRow(appState.votdMinutes, (m) {
+              appState.update(() => appState.votdMinutes = m);
+              rescheduleVotd();
+            }),
+        ],
+      ),
     );
   }
 }

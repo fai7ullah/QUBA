@@ -12,8 +12,29 @@ import '../widgets.dart';
 /// * Hide words — masked words are tappable chips; tap one, then say
 ///   whether you knew it or reveal it.
 /// * Next ayah — recall the next ayah, show the answer, mark yourself.
+/// * Hifz — the whole ayah is hidden; reveal it word by word (or all at
+///   once) while reciting from memory, then mark it "I know it" or
+///   "Needs review". These marks persist per ayah (AppState.hifzMarks)
+///   and add up to the per-surah memorisation progress shown here and on
+///   the Progress screen. The reader opens this screen straight into a
+///   Hifz session ([autoStart]) for the surah being read.
 class TestModeScreen extends StatefulWidget {
-  const TestModeScreen({super.key});
+  const TestModeScreen({
+    super.key,
+    this.initialSurah = 1,
+    this.initialStartAyah,
+    this.initialEndAyah,
+    this.initialMode = TestMode.hideWords,
+    this.autoStart = false,
+  });
+
+  final int initialSurah;
+  final int? initialStartAyah;
+  final int? initialEndAyah;
+  final TestMode initialMode;
+
+  /// Start the session immediately (skipping the setup form).
+  final bool autoStart;
 
   @override
   State<TestModeScreen> createState() => _TestModeScreenState();
@@ -24,6 +45,33 @@ class _TestModeScreenState extends State<TestModeScreen> {
   final _endController = TextEditingController(text: '7');
   int _surah = 1;
   TestMode _mode = TestMode.hideWords;
+
+  @override
+  void initState() {
+    super.initState();
+    final repo = QuranRepository.instance;
+    _mode = widget.initialMode;
+    if (repo.loaded &&
+        widget.initialSurah >= 1 &&
+        widget.initialSurah <= repo.surahs.length) {
+      _surah = widget.initialSurah;
+      final count = repo.surah(_surah).ayahCount;
+      final start = (widget.initialStartAyah ?? 1).clamp(1, count).toInt();
+      final end = (widget.initialEndAyah ?? (_surah == 1 ? 7 : count))
+          .clamp(start, count)
+          .toInt();
+      _startController.text = '$start';
+      _endController.text = '$end';
+      if (widget.autoStart && _mode == TestMode.hifz) {
+        _session = TestSession(
+          surah: _surah,
+          startAyah: start,
+          endAyah: end,
+          mode: TestMode.hifz,
+        );
+      }
+    }
+  }
 
   TestSession? _session;
   bool _finished = false;
@@ -188,6 +236,8 @@ class _TestModeScreenState extends State<TestModeScreen> {
             },
           ),
         ),
+        const SizedBox(height: 10),
+        HifzProgressTile(surah: _surah),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -225,6 +275,14 @@ class _TestModeScreenState extends State<TestModeScreen> {
           icon: Icons.skip_next_rounded,
           title: tr('test_mode_next_ayah'),
           desc: tr('test_mode_next_ayah_desc'),
+        ),
+        const SizedBox(height: 10),
+        _modeCard(
+          p,
+          mode: TestMode.hifz,
+          icon: Icons.psychology_rounded,
+          title: tr('hifz_mode'),
+          desc: tr('hifz_desc'),
         ),
         const SizedBox(height: 12),
         FilledButton.icon(
@@ -404,6 +462,8 @@ class _TestModeScreenState extends State<TestModeScreen> {
         const SizedBox(height: 10),
         if (session.mode == TestMode.hideWords)
           _hideWordsCard(p, session)
+        else if (session.mode == TestMode.hifz)
+          _hifzCard(p, session)
         else
           _nextAyahCard(p, session),
         const SizedBox(height: 12),
@@ -595,6 +655,189 @@ class _TestModeScreenState extends State<TestModeScreen> {
     );
   }
 
+  /// Hifz: the whole ayah hidden as word-shaped placeholders. Tapping
+  /// the card reveals the next word (tapping a hidden word reveals up to
+  /// it); "Reveal all" / "Hide again" toggles the rest. "I know it" /
+  /// "Needs review" saves the ayah's mark and moves on.
+  Widget _hifzCard(QubaPalette p, TestSession session) {
+    final ayah = session.currentAyah;
+    final arabic = _arabicOf(ayah);
+    final words = TestSession.splitWords(arabic);
+    final shown = session.revealedWords(ayah).clamp(0, words.length).toInt();
+    final allShown = shown >= words.length;
+    final saved = appState.hifzMark(_surah, ayah);
+    final fontSize = appState.arabicFontSize.clamp(22.0, 34.0).toDouble();
+    final family = QuranRepository.instance.arabicFontFamily;
+
+    void mark(bool known) {
+      appState.setHifzMark(_surah, ayah, known);
+      setState(() {
+        session.markHifz(ayah, known);
+        if (!session.next()) _finished = true;
+      });
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GlassCard(
+          key: const ValueKey('hifz-card'),
+          onTap: allShown
+              ? null
+              : () =>
+                    setState(() => session.revealNextWord(ayah, words.length)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Directionality(
+                textDirection: TextDirection.rtl,
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 10,
+                  children: [
+                    for (var i = 0; i < words.length; i++)
+                      if (i < shown)
+                        Text(
+                          words[i],
+                          style: TextStyle(
+                            fontFamily: family,
+                            fontSize: fontSize,
+                            height: 1.7,
+                            color: p.ink,
+                          ),
+                        )
+                      else
+                        GestureDetector(
+                          onTap: () => setState(() {
+                            for (var k = shown; k <= i; k++) {
+                              session.revealNextWord(ayah, words.length);
+                            }
+                          }),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            decoration: BoxDecoration(
+                              color: p.activeFill,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: p.gold.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            // The hidden word keeps its own width (a
+                            // natural recall cue) but is not drawn.
+                            child: Text(
+                              words[i],
+                              style: TextStyle(
+                                fontFamily: family,
+                                fontSize: fontSize,
+                                height: 1.7,
+                                color: Colors.transparent,
+                              ),
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                allShown
+                    ? trf('hifz_words_shown', {
+                        'n': shown,
+                        'total': words.length,
+                      })
+                    : tr('hifz_tap_reveal'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: p.muted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: AlignmentDirectional.center,
+          child: TextButton.icon(
+            onPressed: () => setState(() {
+              if (allShown) {
+                session.hideAll(ayah);
+              } else {
+                session.revealAll(ayah, words.length);
+              }
+            }),
+            icon: Icon(
+              allShown
+                  ? Icons.visibility_off_rounded
+                  : Icons.visibility_rounded,
+            ),
+            label: Text(
+              allShown ? tr('hifz_hide_again') : tr('hifz_reveal_all'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton.icon(
+                key: const ValueKey('hifz-know'),
+                onPressed: () => mark(true),
+                icon: Icon(
+                  saved == true
+                      ? Icons.check_circle_rounded
+                      : Icons.check_rounded,
+                ),
+                label: Text(
+                  tr('hifz_know'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: p.emerald,
+                  foregroundColor: p.onEmerald,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton.icon(
+                key: const ValueKey('hifz-review'),
+                onPressed: () => mark(false),
+                icon: Icon(
+                  saved == false ? Icons.flag_rounded : Icons.replay_rounded,
+                  color: p.gold,
+                ),
+                label: Text(
+                  tr('hifz_review'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(
+                    color: saved == false ? p.gold : p.cardBorder,
+                    width: saved == false ? 1.6 : 1,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (saved != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            saved ? tr('hifz_marked_known') : tr('hifz_marked_review'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: saved ? p.accent : p.gold,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _nextAyahCard(QubaPalette p, TestSession session) {
     final ayah = session.currentAyah;
     final mark = session.nextAyahMark(ayah);
@@ -753,6 +996,10 @@ class _TestModeScreenState extends State<TestModeScreen> {
             ],
           ),
         ),
+        if (session.mode == TestMode.hifz) ...[
+          const SizedBox(height: 12),
+          HifzProgressTile(surah: session.surah),
+        ],
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: _retry,
@@ -770,6 +1017,100 @@ class _TestModeScreenState extends State<TestModeScreen> {
           child: Text(tr('test_change_setup')),
         ),
       ],
+    );
+  }
+}
+
+/// One surah's memorisation progress: verses marked "I know it" out of
+/// the surah's verses, how many need review, and a reset action.
+/// Used in the test-mode setup, the Hifz summary and on Progress.
+class HifzProgressTile extends StatelessWidget {
+  const HifzProgressTile({super.key, required this.surah, this.onTap});
+  final int surah;
+  final VoidCallback? onTap;
+
+  Future<void> _confirmReset(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('hifz_reset')),
+        content: Text(tr('hifz_reset_confirm')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(tr('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(tr('hifz_reset')),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) appState.clearHifzSurah(surah);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = QubaPalette.of(context);
+    final repo = QuranRepository.instance;
+    if (!repo.loaded) return const SizedBox.shrink();
+    final s = repo.surah(surah);
+    final known = appState.hifzKnownCount(surah);
+    final review = appState.hifzReviewCount(surah);
+    final total = s.ayahCount;
+    final fraction = total == 0 ? 0.0 : (known / total).clamp(0.0, 1.0);
+    return GlassCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+      onTap: onTap,
+      child: Row(
+        children: [
+          Icon(Icons.psychology_rounded, color: p.gold, size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${s.number}. ${s.nameEnglish}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: p.ink),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  review > 0
+                      ? '${trf('hifz_progress', {'known': known, 'total': total})}'
+                            '  ·  ${trf('hifz_review_n', {'n': review})}'
+                      : trf('hifz_progress', {'known': known, 'total': total}),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, color: p.muted),
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: fraction.toDouble(),
+                    minHeight: 5,
+                    backgroundColor: p.gold.withValues(alpha: 0.18),
+                    color: p.emerald,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (known + review > 0)
+            IconButton(
+              icon: const Icon(Icons.restart_alt_rounded),
+              color: p.muted,
+              tooltip: tr('hifz_reset'),
+              onPressed: () => _confirmReset(context),
+            )
+          else
+            const SizedBox(width: 8),
+        ],
+      ),
     );
   }
 }

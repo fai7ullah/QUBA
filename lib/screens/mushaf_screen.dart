@@ -10,6 +10,7 @@ import '../data.dart';
 import '../i18n.dart';
 import '../juz_data.dart';
 import '../mushaf_data.dart';
+import '../reading_tracker.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -751,6 +752,7 @@ class _MushafScreenState extends State<MushafScreen> {
     AudioService.instance.currentSurah.removeListener(_onAudioChange);
     AudioService.instance.currentAyah.removeListener(_onAudioChange);
     appState.removeListener(_onAppStateChange);
+    _pageDwell?.cancel();
     _pageController?.dispose();
     super.dispose();
   }
@@ -775,7 +777,21 @@ class _MushafScreenState extends State<MushafScreen> {
     if (ok) {
       final first = MushafData.instance.firstAyahOfPage(_page);
       appState.setLastRead(first.$1, first.$2);
+      _startPageDwell();
     }
+  }
+
+  /// Daily-goal counting: a page that stays open long enough to read
+  /// counts all of its verses (see [ReadingTracker]).
+  Timer? _pageDwell;
+
+  void _startPageDwell() {
+    _pageDwell?.cancel();
+    final page = _page;
+    _pageDwell = Timer(ReadingTracker.mushafDwell, () {
+      if (!mounted || page != _page) return;
+      ReadingTracker.record(MushafData.instance.pageAyahs(page));
+    });
   }
 
   void _onPageChanged(int index) {
@@ -784,6 +800,70 @@ class _MushafScreenState extends State<MushafScreen> {
     setState(() => _page = page);
     final first = MushafData.instance.firstAyahOfPage(page);
     appState.setLastRead(first.$1, first.$2);
+    _startPageDwell();
+  }
+
+  /// Quick script-style switch (Madani / IndoPak) — the same setting as
+  /// Settings → Appearance. The Mushaf page sizes its text to fit the
+  /// printed page layout, so there is no font-size control here.
+  void _showStyleSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => AnimatedBuilder(
+        animation: appState,
+        builder: (ctx, _) {
+          final p = QubaPalette.of(ctx);
+          final repo = QuranRepository.instance;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.menu_book_rounded, color: p.accent, size: 20),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          tr('mushaf_style'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: p.ink,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  GlassSegmentedControl<String>(
+                    segments: [
+                      GlassSegment(value: 'madani', label: tr('madani')),
+                      GlassSegment(value: 'indopak', label: tr('indopak')),
+                    ],
+                    selected: appState.mushafStyle,
+                    onChanged: repo.indopakAvailable
+                        ? (v) => appState.update(() => appState.mushafStyle = v)
+                        : null,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    repo.indopakAvailable
+                        ? tr('mushaf_autofit_note')
+                        : tr('indopak_unavailable'),
+                    style: TextStyle(fontSize: 12.5, color: p.muted),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   /// Auto-turn: when the playing verse is not on the current page,
@@ -1150,6 +1230,11 @@ class _MushafScreenState extends State<MushafScreen> {
                 ),
               ),
             ),
+            Tooltip(
+              message: tr('mushaf_style'),
+              child: _circleButton(Icons.format_size_rounded, _showStyleSheet),
+            ),
+            const SizedBox(width: 8),
             // Audio controls live in the app-wide bottom player.
             _circleButton(
               bookmarked
@@ -1305,26 +1390,26 @@ class _MushafPageState extends State<_MushafPage> {
                       ),
                     ),
                   ),
-              Expanded(
-                // Always a scroll view so a hair of measurement error
-                // clips instead of overflowing; scrolling is only
-                // enabled when the page genuinely needs it.
-                child: SingleChildScrollView(
-                  physics: fit.scrolls
-                      ? const ClampingScrollPhysics()
-                      : const NeverScrollableScrollPhysics(),
-                  child: Padding(
-                    padding: EdgeInsets.only(top: topPad),
-                    child: _buildContent(
-                      context,
-                      p,
-                      layout,
-                      fit.fontSize,
-                      fontFamily,
+                  Expanded(
+                    // Always a scroll view so a hair of measurement error
+                    // clips instead of overflowing; scrolling is only
+                    // enabled when the page genuinely needs it.
+                    child: SingleChildScrollView(
+                      physics: fit.scrolls
+                          ? const ClampingScrollPhysics()
+                          : const NeverScrollableScrollPhysics(),
+                      child: Padding(
+                        padding: EdgeInsets.only(top: topPad),
+                        child: _buildContent(
+                          context,
+                          p,
+                          layout,
+                          fit.fontSize,
+                          fontFamily,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
                   SizedBox(
                     height: kMushafBottomBarHeight,
                     child: _bottomBar(context, p, hizb),

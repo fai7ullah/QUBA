@@ -10,7 +10,10 @@ import '../i18n.dart';
 import '../prayer_service.dart';
 import '../rate_service.dart';
 import '../theme.dart';
+import '../translation_data.dart';
+import '../verse_of_day.dart';
 import '../widgets.dart';
+import '../widgets/verse_share_sheet.dart';
 
 /// Home — QUBA header, Next Prayer card, gold divider, prayer
 /// schedule, Continue Reading. Feature chips and the daily card follow
@@ -102,6 +105,8 @@ class _HomeScreenState extends State<HomeScreen> {
           _nextPrayerCard(context, next, now, today),
           _prayerPills(context, today, isTodayNext ? next.name : null),
           _continueReadingCard(context),
+          _dailyGoalCard(context),
+          _verseOfDayCard(context, now),
           _shortcuts(context),
           _hadithCategories(context),
         ];
@@ -491,9 +496,7 @@ class _HomeScreenState extends State<HomeScreen> {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
-                color: active
-                    ? Colors.white.withValues(alpha: 0.85)
-                    : p.muted,
+                color: active ? Colors.white.withValues(alpha: 0.85) : p.muted,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -546,11 +549,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(width: 2),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: p.accent,
-                  ),
+                  Icon(Icons.chevron_right_rounded, size: 20, color: p.accent),
                 ],
               ),
             ),
@@ -679,9 +678,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       end: Alignment.bottomRight,
                       colors: [Color(0xFF0A6E51), Color(0xFF05432F)],
                     ),
-                    border: Border.all(
-                      color: p.gold.withValues(alpha: 0.6),
-                    ),
+                    border: Border.all(color: p.gold.withValues(alpha: 0.6)),
                   ),
                   child: const Icon(
                     Icons.play_arrow_rounded,
@@ -697,11 +694,229 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Daily reading goal: today's verses vs the goal on a small gold
+  /// ring, plus the current goal streak. Opens Progress (goal, streaks,
+  /// memorisation).
+  Widget _dailyGoalCard(BuildContext context) {
+    final p = QubaPalette.of(context);
+    final read = appState.ayahsReadTodayCount;
+    final goal = appState.dailyGoalAyahs;
+    final met = appState.goalMetToday;
+    final streak = appState.goalStreak;
+    return GlassCard(
+      key: const ValueKey('home-daily-goal'),
+      radius: QubaRadius.lg,
+      padding: const EdgeInsets.all(QubaSpace.lg),
+      onTap: () => widget.onOpenFeature('progress'),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 56,
+            height: 56,
+            child: CustomPaint(
+              painter: _ProgressArcPainter(
+                progress: appState.goalProgressToday,
+                track: p.dark
+                    ? Colors.white.withValues(alpha: 0.12)
+                    : const Color(0xFFEADFCB),
+                color: p.gold,
+              ),
+              child: Center(
+                child: met
+                    ? Icon(Icons.check_rounded, size: 24, color: p.accent)
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Text(
+                            '$read',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: p.ink,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+          const SizedBox(width: QubaSpace.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('daily_goal'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: p.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  met
+                      ? tr('goal_met_today')
+                      : trf('goal_progress', {'read': read, 'goal': goal}),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13, color: p.muted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: QubaSpace.md),
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: QubaSpace.md,
+              vertical: QubaSpace.sm,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(QubaRadius.pill),
+              color: p.activeFill,
+              border: Border.all(color: p.gold.withValues(alpha: 0.4)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.local_fire_department_rounded,
+                  size: 17,
+                  color: streak > 0 ? p.gold : p.muted,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  '$streak',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: p.ink,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Verse of the day: one short, well-known ayah per day (see
+  /// [VerseOfDay]). Arabic in the active Mushaf style, translation in
+  /// the chosen translation. Tap opens it in the reader; the share
+  /// button offers the image card or plain text.
+  Widget _verseOfDayCard(BuildContext context, DateTime now) {
+    final p = QubaPalette.of(context);
+    final repo = QuranRepository.instance;
+    if (!repo.loaded) return const SizedBox.shrink();
+    final ref = VerseOfDay.forDate(now);
+    final arabic = VerseOfDay.arabic(ref);
+    final translation = VerseOfDay.translation(ref, appState);
+    final rtlTranslation = TranslationRepository.instance.isRtl(
+      appState.translationId,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionHeader(context, tr('votd_title')),
+        const SizedBox(height: QubaSpace.md),
+        GlassCard(
+          key: const ValueKey('home-verse-of-day'),
+          radius: QubaRadius.lg,
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            QubaSpace.lg,
+            QubaSpace.sm,
+            QubaSpace.xs,
+            QubaSpace.lg,
+          ),
+          onTap: () => widget.onOpenReader(ref.$1, ref.$2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.auto_awesome_outlined, size: 16, color: p.gold),
+                  const SizedBox(width: QubaSpace.sm),
+                  Expanded(
+                    child: Text(
+                      VerseOfDay.reference(ref),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                        color: p.gold,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('home-verse-of-day-share'),
+                    icon: const Icon(Icons.share_outlined),
+                    iconSize: 21,
+                    color: p.accent,
+                    tooltip: tr('share_verse'),
+                    onPressed: () =>
+                        showVerseShareSheet(context, ref.$1, ref.$2),
+                  ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: QubaSpace.md),
+                child: Text(
+                  arabic,
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(
+                    fontFamily: repo.arabicFontFamily,
+                    fontSize: 24,
+                    height: 1.8,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+              if (translation != null) ...[
+                const SizedBox(height: QubaSpace.sm),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: QubaSpace.md),
+                  child: Text(
+                    translation,
+                    textAlign: TextAlign.center,
+                    textDirection: rtlTranslation
+                        ? TextDirection.rtl
+                        : TextDirection.ltr,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      height: 1.5,
+                      color: p.muted,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   /// Four shortcut tiles: Quran, Qibla, Tasbih, Duas.
   Widget _shortcuts(BuildContext context) {
     final items = <(IconData, String, VoidCallback)>[
       (Icons.auto_stories_outlined, tr('quran'), () => widget.onGoTab(1)),
-      (Icons.explore_outlined, tr('qibla'), () => widget.onOpenFeature('qibla')),
+      (
+        Icons.explore_outlined,
+        tr('qibla'),
+        () => widget.onOpenFeature('qibla'),
+      ),
       (
         Icons.radio_button_checked_outlined,
         tr('tasbih'),
@@ -719,7 +934,12 @@ class _HomeScreenState extends State<HomeScreen> {
         for (var i = 0; i < items.length; i++) ...[
           if (i > 0) const SizedBox(width: QubaSpace.md),
           Expanded(
-            child: _shortcutTile(context, items[i].$1, items[i].$2, items[i].$3),
+            child: _shortcutTile(
+              context,
+              items[i].$1,
+              items[i].$2,
+              items[i].$3,
+            ),
           ),
         ],
       ],
@@ -798,7 +1018,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: () => widget.onGoTab(2),
                 child: Text(
                   tr('hadith_title'),
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.ink),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: p.ink,
+                  ),
                 ),
               )
             else

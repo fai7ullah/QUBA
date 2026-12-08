@@ -333,6 +333,8 @@ class CalcSettingsCard extends StatelessWidget {
                 suffix: ' ${tr('days_short')}',
                 onChanged: (v) {
                   appState.update(() => appState.hijriOffset = v);
+                  // The home-screen widget shows the Hijri date too.
+                  PrayerReschedule.request();
                 },
               ),
               Text(

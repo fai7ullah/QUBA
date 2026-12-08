@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../i18n.dart';
+import '../testmode/test_mode.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'azkar_screen.dart';
+import 'test_mode_screen.dart';
 
 /// One achievement badge: earned when [current] reaches [target].
 class BadgeDef {
@@ -121,31 +123,35 @@ class ProgressScreen extends StatelessWidget {
                     }),
                   ),
                   const SizedBox(height: 16),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _statCard(
-                        p,
-                        Icons.verified_rounded,
-                        appState.prayerStreak,
-                        tr('prayer_streak_label'),
-                      ),
-                      const SizedBox(width: 10),
-                      _statCard(
-                        p,
-                        Icons.local_fire_department_rounded,
-                        appState.readingStreak,
-                        tr('reading_streak_label'),
-                      ),
-                      const SizedBox(width: 10),
-                      _statCard(
-                        p,
-                        Icons.wb_twilight_rounded,
-                        appState.azkarStreak,
-                        tr('azkar_streak_label'),
-                      ),
-                    ],
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _statCard(
+                          p,
+                          Icons.verified_rounded,
+                          appState.prayerStreak,
+                          tr('prayer_streak_label'),
+                        ),
+                        const SizedBox(width: 10),
+                        _statCard(
+                          p,
+                          Icons.local_fire_department_rounded,
+                          appState.readingStreak,
+                          tr('reading_streak_label'),
+                        ),
+                        const SizedBox(width: 10),
+                        _statCard(
+                          p,
+                          Icons.wb_twilight_rounded,
+                          appState.azkarStreak,
+                          tr('azkar_streak_label'),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(height: 14),
+                  _goalCard(p),
                   const SizedBox(height: 14),
                   _weekCard(p),
                   const SizedBox(height: 14),
@@ -174,6 +180,8 @@ class ProgressScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  const SizedBox(height: 18),
+                  _hifzSection(context, p),
                   const SizedBox(height: 18),
                   Text(
                     tr('badges'),
@@ -241,6 +249,180 @@ class ProgressScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  /// Daily reading goal: today's verses vs the goal, current and best
+  /// goal streak. The goal itself is set in Settings → Daily reading.
+  Widget _goalCard(QubaPalette p) {
+    final read = appState.ayahsReadTodayCount;
+    final goal = appState.dailyGoalAyahs;
+    final met = appState.goalMetToday;
+    final best = appState.bestGoalStreak;
+    final current = appState.goalStreak;
+    return GlassCard(
+      key: const ValueKey('progress-daily-goal'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                met ? Icons.check_circle_rounded : Icons.flag_circle_rounded,
+                color: met ? p.emerald : p.gold,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tr('daily_goal'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+              Text(
+                trf('goal_ayahs_n', {'n': goal}),
+                maxLines: 1,
+                style: TextStyle(fontSize: 12.5, color: p.muted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            met
+                ? tr('goal_met_today')
+                : trf('goal_progress', {'read': read, 'goal': goal}),
+            style: TextStyle(fontSize: 13, color: p.muted),
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: appState.goalProgressToday,
+              minHeight: 7,
+              backgroundColor: p.gold.withValues(alpha: 0.18),
+              color: met ? p.emerald : p.gold,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _miniStat(p, current, tr('goal_streak_current'))),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _miniStat(
+                  p,
+                  best > current ? best : current,
+                  tr('goal_streak_best'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniStat(QubaPalette p, int value, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+      decoration: BoxDecoration(
+        color: p.activeFill,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.gold.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.local_fire_department_rounded,
+            size: 20,
+            color: value > 0 ? p.gold : p.muted,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '$value',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: p.ink,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: p.muted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Memorisation (Hifz) progress for every surah with marks; each row
+  /// opens a Hifz session for that surah.
+  Widget _hifzSection(BuildContext context, QubaPalette p) {
+    final surahs = appState.hifzSurahs;
+    void openHifz(int surah) => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TestModeScreen(
+          initialSurah: surah,
+          initialMode: TestMode.hifz,
+          autoStart: true,
+        ),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          tr('hifz_title'),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: p.ink,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (surahs.isEmpty)
+          GlassCard(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    const TestModeScreen(initialMode: TestMode.hifz),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.psychology_rounded, color: p.gold),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    tr('hifz_none_yet'),
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13.5, color: p.muted),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, color: p.muted),
+              ],
+            ),
+          )
+        else
+          for (var i = 0; i < surahs.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            HifzProgressTile(
+              surah: surahs[i],
+              onTap: () => openHifz(surahs[i]),
+            ),
+          ],
+      ],
     );
   }
 

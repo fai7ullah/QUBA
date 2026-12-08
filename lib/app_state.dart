@@ -48,6 +48,45 @@ class AppState extends ChangeNotifier {
   bool rateDone = false;
   double arabicFontSize = 30;
 
+  /// Font size of the Quran translation under each verse (reader,
+  /// verse of the day). 15 was the fixed size before it was adjustable.
+  double translationFontSize = 15;
+
+  // ---- Verse of the day ----
+  /// Daily morning notification with the verse of the day (on by
+  /// default) and its time as minutes after midnight (08:00).
+  bool votdNotify = true;
+  int votdMinutes = 8 * 60;
+
+  // ---- Daily reading goal ----
+  /// Ayahs to read per day. An ayah counts once per day, after it has
+  /// stayed on screen for a few seconds in the reader, or when its
+  /// Mushaf page was open long enough to read (see [noteAyahsRead]).
+  int dailyGoalAyahs = 10;
+
+  /// Optional gentle evening reminder when today's goal is not met yet
+  /// (off by default) and its time as minutes after midnight (21:00).
+  bool goalReminderOn = false;
+  int goalReminderMinutes = 21 * 60;
+
+  /// Ayahs counted per local day: "yyyy-MM-dd" -> count.
+  Map<String, int> dailyAyahCounts = {};
+
+  /// Local days ("yyyy-MM-dd") on which the goal was reached. Stored
+  /// (not derived from counts) so changing the goal later never
+  /// rewrites past streaks.
+  Set<String> goalMetDays = {};
+
+  /// Ayahs counted today ("surah:ayah"), so one ayah counts once a day.
+  /// Only today's set is kept; [_ayahsReadDate] says which day it is.
+  Set<String> ayahsReadToday = {};
+  String _ayahsReadDate = '';
+
+  // ---- Hifz (memorisation) ----
+  /// "surah:ayah" -> true (I know it) / false (needs review).
+  /// Unmarked ayahs are absent.
+  Map<String, bool> hifzMarks = {};
+
   /// Quran translation shown under each verse: 'en.yusufali' (default
   /// since round 4), 'en.pickthall', 'ur.jalandhry', 'fa.ghomshei',
   /// or 'none' (Arabic only).
@@ -169,6 +208,37 @@ class AppState extends ChangeNotifier {
     rateNextAfterDay = p.getInt('rate_next_after_day') ?? 0;
     rateDone = p.getBool('rate_done') ?? false;
     arabicFontSize = p.getDouble('arabicFontSize') ?? 30;
+    translationFontSize = (p.getDouble('translation_font_size') ?? 15)
+        .clamp(12.0, 26.0)
+        .toDouble();
+    votdNotify = p.getBool('votd_notify') ?? true;
+    votdMinutes = (p.getInt('votd_minutes') ?? 8 * 60).clamp(0, 1439).toInt();
+    dailyGoalAyahs = (p.getInt('daily_goal_ayahs') ?? 10)
+        .clamp(1, 1000)
+        .toInt();
+    goalReminderOn = p.getBool('goal_reminder_on') ?? false;
+    goalReminderMinutes = (p.getInt('goal_reminder_minutes') ?? 21 * 60)
+        .clamp(0, 1439)
+        .toInt();
+    dailyAyahCounts = {};
+    for (final e in p.getStringList('daily_ayah_counts') ?? const <String>[]) {
+      final i = e.indexOf('=');
+      if (i <= 0) continue;
+      final v = int.tryParse(e.substring(i + 1));
+      if (v != null && v > 0) dailyAyahCounts[e.substring(0, i)] = v;
+    }
+    goalMetDays = (p.getStringList('goal_met_days') ?? const []).toSet();
+    _ayahsReadDate = p.getString('ayahs_read_date') ?? '';
+    ayahsReadToday = _ayahsReadDate == todayKey
+        ? (p.getStringList('ayahs_read_today') ?? const []).toSet()
+        : <String>{};
+    if (_ayahsReadDate != todayKey) _ayahsReadDate = todayKey;
+    hifzMarks = {};
+    for (final e in p.getStringList('hifz_marks') ?? const <String>[]) {
+      final i = e.indexOf('=');
+      if (i <= 0) continue;
+      hifzMarks[e.substring(0, i)] = e.substring(i + 1) == '1';
+    }
     translationId =
         p.getString('translation_id') ??
         ((p.getBool('showTranslation') ?? true) ? 'en.yusufali' : 'none');
@@ -264,6 +334,21 @@ class AppState extends ChangeNotifier {
     await p.setInt('rate_next_after_day', rateNextAfterDay);
     await p.setBool('rate_done', rateDone);
     await p.setDouble('arabicFontSize', arabicFontSize);
+    await p.setDouble('translation_font_size', translationFontSize);
+    await p.setBool('votd_notify', votdNotify);
+    await p.setInt('votd_minutes', votdMinutes);
+    await p.setInt('daily_goal_ayahs', dailyGoalAyahs);
+    await p.setBool('goal_reminder_on', goalReminderOn);
+    await p.setInt('goal_reminder_minutes', goalReminderMinutes);
+    await p.setStringList('daily_ayah_counts', [
+      for (final e in dailyAyahCounts.entries) '${e.key}=${e.value}',
+    ]);
+    await p.setStringList('goal_met_days', goalMetDays.toList());
+    await p.setString('ayahs_read_date', _ayahsReadDate);
+    await p.setStringList('ayahs_read_today', ayahsReadToday.toList());
+    await p.setStringList('hifz_marks', [
+      for (final e in hifzMarks.entries) '${e.key}=${e.value ? 1 : 0}',
+    ]);
     await p.setString('translation_id', translationId);
     await p.setString('reciter_id', reciterId);
     await p.setBool('onboarding_done', onboardingDone);
@@ -581,6 +666,161 @@ class AppState extends ChangeNotifier {
   });
 
   void noteRated() => update(() => rateDone = true);
+
+  // ------------------------------------------------------------------
+  // Daily reading goal (ayahs per day) + goal streak.
+  // ------------------------------------------------------------------
+
+  /// Today's local date key ("yyyy-MM-dd").
+  String get todayKey => _dateKey(DateTime.now());
+
+  /// Ayahs counted today (0 after midnight until something is read).
+  int get ayahsReadTodayCount =>
+      _ayahsReadDate == todayKey ? ayahsReadToday.length : 0;
+
+  bool get goalMetToday => goalMetDays.contains(todayKey);
+
+  /// Today's progress towards the goal, 0..1.
+  double get goalProgressToday => dailyGoalAyahs <= 0
+      ? 1
+      : (ayahsReadTodayCount / dailyGoalAyahs).clamp(0.0, 1.0).toDouble();
+
+  /// Count [ayahs] (surah, ayah) as read today. Each ayah counts once
+  /// per day. Returns true when this call just reached today's goal
+  /// (the caller cancels today's goal reminder then).
+  bool noteAyahsRead(Iterable<(int, int)> ayahs) {
+    final today = todayKey;
+    if (_ayahsReadDate != today) {
+      _ayahsReadDate = today;
+      ayahsReadToday = {};
+    }
+    var added = false;
+    for (final (surah, ayah) in ayahs) {
+      if (ayahsReadToday.add('$surah:$ayah')) added = true;
+    }
+    if (!added) return false;
+    dailyAyahCounts[today] = ayahsReadToday.length;
+    readingDays.add(_epochDayNow());
+    final justMet =
+        ayahsReadToday.length >= dailyGoalAyahs && goalMetDays.add(today);
+    _pruneDailyCounts();
+    notifyListeners();
+    _saveSoon();
+    return justMet;
+  }
+
+  /// Keep about 13 months of per-day counts (the met days are kept
+  /// forever: they are what the best streak is computed from).
+  void _pruneDailyCounts() {
+    if (dailyAyahCounts.length <= 400) return;
+    final keys = dailyAyahCounts.keys.toList()..sort();
+    for (final k in keys.take(keys.length - 400)) {
+      dailyAyahCounts.remove(k);
+    }
+  }
+
+  /// Change the daily goal. Only today's status follows the new goal;
+  /// past days keep the status they earned.
+  void setDailyGoal(int ayahs) => update(() {
+    dailyGoalAyahs = ayahs.clamp(1, 1000).toInt();
+    final today = todayKey;
+    if (ayahsReadTodayCount >= dailyGoalAyahs) {
+      goalMetDays.add(today);
+    } else {
+      goalMetDays.remove(today);
+    }
+  });
+
+  static DateTime _dayBefore(DateTime d) =>
+      DateTime(d.year, d.month, d.day - 1);
+
+  /// Consecutive days with the goal met, ending today (or yesterday
+  /// while today's goal is still open). Capped at 3660 days.
+  int get goalStreak {
+    var day = DateTime.now();
+    if (!goalMetDays.contains(_dateKey(day))) day = _dayBefore(day);
+    var streak = 0;
+    while (streak < 3660 && goalMetDays.contains(_dateKey(day))) {
+      streak++;
+      day = _dayBefore(day);
+    }
+    return streak;
+  }
+
+  /// Longest run of consecutive goal-met days ever.
+  int get bestGoalStreak {
+    final days = <int>[];
+    for (final k in goalMetDays) {
+      final d = DateTime.tryParse(k);
+      if (d == null) continue;
+      days.add(
+        DateTime.utc(
+          d.year,
+          d.month,
+          d.day,
+        ).difference(DateTime.utc(1970)).inDays,
+      );
+    }
+    if (days.isEmpty) return 0;
+    days.sort();
+    var best = 1;
+    var run = 1;
+    for (var i = 1; i < days.length; i++) {
+      if (days[i] == days[i - 1] + 1) {
+        run++;
+        if (run > best) best = run;
+      } else if (days[i] != days[i - 1]) {
+        run = 1;
+      }
+    }
+    return best;
+  }
+
+  // ------------------------------------------------------------------
+  // Hifz (memorisation) marks.
+  // ------------------------------------------------------------------
+
+  /// true = "I know it", false = "Needs review", null = not marked.
+  bool? hifzMark(int surah, int ayah) => hifzMarks['$surah:$ayah'];
+
+  /// Set (or clear, with null) one ayah's memorisation mark.
+  void setHifzMark(int surah, int ayah, bool? known) => update(() {
+    final key = '$surah:$ayah';
+    if (known == null) {
+      hifzMarks.remove(key);
+    } else {
+      hifzMarks[key] = known;
+    }
+  });
+
+  int _hifzCount(int surah, bool known) {
+    final prefix = '$surah:';
+    var n = 0;
+    for (final e in hifzMarks.entries) {
+      if (e.value == known && e.key.startsWith(prefix)) n++;
+    }
+    return n;
+  }
+
+  /// Ayahs of [surah] marked "I know it".
+  int hifzKnownCount(int surah) => _hifzCount(surah, true);
+
+  /// Ayahs of [surah] marked "Needs review".
+  int hifzReviewCount(int surah) => _hifzCount(surah, false);
+
+  /// Surahs with at least one memorisation mark, ascending.
+  List<int> get hifzSurahs {
+    final out = <int>{};
+    for (final k in hifzMarks.keys) {
+      final s = int.tryParse(k.split(':').first);
+      if (s != null) out.add(s);
+    }
+    return out.toList()..sort();
+  }
+
+  /// Clear every memorisation mark of one surah.
+  void clearHifzSurah(int surah) =>
+      update(() => hifzMarks.removeWhere((k, _) => k.startsWith('$surah:')));
 
   /// Per-reciter verse-by-verse downloads ("edition:surah").
   bool isSurahDownloadedFor(String reciter, int surah) =>

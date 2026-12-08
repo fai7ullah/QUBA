@@ -10,14 +10,17 @@ import '../data.dart';
 import '../i18n.dart';
 import '../juz_data.dart';
 import '../mushaf_data.dart';
+import '../reading_tracker.dart';
 import '../share_card.dart';
 import '../tafsir/tafsir_screen.dart';
 import '../theme.dart';
 import '../translation_data.dart';
 import '../widgets.dart';
+import '../testmode/test_mode.dart';
 import '../widgets/note_editor.dart';
 import 'mushaf_screen.dart';
 import 'search_screen.dart';
+import 'test_mode_screen.dart';
 
 /// Quran reader, redesigned to the reference layout: back / download /
 /// search / settings icons, a surah picker pill + "Juz: N" pill, and one
@@ -59,6 +62,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
   late int _surahNumber;
   late int _visibleJuz;
 
+  /// Daily-goal counting: verses that stay on screen long enough.
+  final DwellTracker _dwell = DwellTracker(ReadingTracker.readerDwell);
+  Timer? _dwellTimer;
+
+  /// First fully-visible verse, for "start Hifz from here".
+  int _firstVisibleAyah = 1;
+
   Surah get _surah => QuranRepository.instance.surah(_surahNumber);
 
   /// List offset of the first verse: 1 when the surah shows a Basmala
@@ -71,7 +81,12 @@ class _ReaderScreenState extends State<ReaderScreen> {
     super.initState();
     _surahNumber = widget.surahNumber;
     _visibleJuz = juzOf(widget.surahNumber, widget.initialAyah);
+    _firstVisibleAyah = widget.initialAyah;
     _positionsListener.itemPositions.addListener(_trackVisible);
+    _dwellTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final done = _dwell.tick();
+      if (done.isNotEmpty) ReadingTracker.record(done);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.isAttached && widget.initialAyah > 1) {
         _scrollController.jumpTo(
@@ -85,6 +100,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
   @override
   void dispose() {
     _positionsListener.itemPositions.removeListener(_trackVisible);
+    _dwellTimer?.cancel();
     super.dispose();
   }
 
@@ -101,6 +117,18 @@ class _ReaderScreenState extends State<ReaderScreen> {
     // Basmala itself still counts as "start of the surah".
     var ayah = first.index + 1 - _basmalaOffset;
     if (ayah < 1) ayah = 1;
+    _firstVisibleAyah = ayah;
+    // Verses on screen for the daily goal: fully visible, or taller
+    // than the screen and filling it.
+    final count = _surah.ayahCount;
+    _dwell.update([
+      for (final p in positions)
+        if ((p.itemLeadingEdge >= 0 && p.itemTrailingEdge <= 1) ||
+            (p.itemLeadingEdge <= 0 && p.itemTrailingEdge >= 1))
+          if (p.index - _basmalaOffset + 1 >= 1 &&
+              p.index - _basmalaOffset + 1 <= count)
+            (_surahNumber, p.index - _basmalaOffset + 1),
+    ]);
     appState.setLastRead(_surahNumber, ayah);
     final j = juzOf(_surahNumber, ayah);
     if (j != _visibleJuz) setState(() => _visibleJuz = j);
@@ -111,9 +139,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
     // not stop the recitation session. The bottom player keeps
     // showing (and controlling) whatever is actually playing until
     // the user plays a verse here or closes the player.
+    _dwell.clear();
     setState(() {
       _surahNumber = surah;
       _visibleJuz = juzOf(surah, ayah);
+      _firstVisibleAyah = ayah;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.isAttached) {
@@ -280,55 +310,134 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (mounted) setState(() {});
   }
 
+  /// In-reader text controls: Mushaf script style (Madani / IndoPak),
+  /// Arabic size, translation and translation size. All persisted in
+  /// [AppState] — the same settings as Settings → Appearance.
   void _showTextSettings() {
-    final p = QubaPalette.of(context);
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  trf('arabic_text_size_n', {
-                    'n': appState.arabicFontSize.round(),
-                  }),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+        builder: (ctx, setSheet) {
+          final p = QubaPalette.of(ctx);
+          void changed() {
+            setSheet(() {});
+            if (mounted) setState(() {});
+          }
+
+          Widget label(IconData icon, String text) => Row(
+            children: [
+              Icon(icon, color: p.accent, size: 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontWeight: FontWeight.w600, color: p.ink),
                 ),
-                Slider(
-                  value: appState.arabicFontSize,
-                  min: 20,
-                  max: 46,
-                  divisions: 26,
-                  onChanged: (v) {
-                    appState.update(() => appState.arabicFontSize = v);
-                    setSheet(() {});
-                    setState(() {});
-                  },
-                ),
-                // Translation: label-above-control — the dropdown holds
-                // long names and would squeeze the label to one letter
-                // wide if it shared the row (same bug as Settings).
-                Column(
+              ),
+            ],
+          );
+
+          final repo = QuranRepository.instance;
+          return SafeArea(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Icon(Icons.translate_rounded, color: p.emerald),
-                        const SizedBox(width: 12),
-                        Text(
-                          tr('translation'),
+                    Text(
+                      tr('reader_text_settings'),
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: p.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    // Script style: the same setting as Settings →
+                    // Appearance → Mushaf style.
+                    label(Icons.menu_book_rounded, tr('mushaf_style')),
+                    const SizedBox(height: 10),
+                    GlassSegmentedControl<String>(
+                      segments: [
+                        GlassSegment(value: 'madani', label: tr('madani')),
+                        GlassSegment(value: 'indopak', label: tr('indopak')),
+                      ],
+                      selected: appState.mushafStyle,
+                      onChanged: repo.indopakAvailable
+                          ? (v) {
+                              appState.update(() => appState.mushafStyle = v);
+                              changed();
+                            }
+                          : null,
+                    ),
+                    if (!repo.indopakAvailable)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          top: 6,
+                          start: 4,
+                        ),
+                        child: Text(
+                          tr('indopak_unavailable'),
+                          style: TextStyle(fontSize: 12, color: p.muted),
+                        ),
+                      ),
+                    const SizedBox(height: 18),
+                    label(
+                      Icons.text_fields_rounded,
+                      trf('arabic_text_size_n', {
+                        'n': appState.arabicFontSize.round(),
+                      }),
+                    ),
+                    Slider(
+                      value: appState.arabicFontSize,
+                      min: 20,
+                      max: 46,
+                      divisions: 26,
+                      onChanged: (v) {
+                        appState.update(() => appState.arabicFontSize = v);
+                        changed();
+                      },
+                    ),
+                    // Live preview of the Arabic at the chosen size and
+                    // style (Al-Fatiha 1:2, read from the bundle).
+                    if (repo.loaded)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.cardFill,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: p.cardBorder),
+                        ),
+                        child: Text(
+                          repo.arabicText(1, 2),
+                          textAlign: TextAlign.center,
+                          textDirection: TextDirection.rtl,
                           style: TextStyle(
-                            fontWeight: FontWeight.w600,
+                            fontFamily: repo.arabicFontFamily,
+                            fontSize: appState.arabicFontSize,
+                            height: 1.8,
                             color: p.ink,
                           ),
                         ),
-                      ],
-                    ),
+                      ),
+                    const SizedBox(height: 18),
+                    // Translation: label-above-control — the dropdown holds
+                    // long names and would squeeze the label to one letter
+                    // wide if it shared the row (same bug as Settings).
+                    label(Icons.translate_rounded, tr('translation')),
                     const SizedBox(height: 6),
                     DropdownButton<String>(
                       value: appState.translationId,
@@ -346,26 +455,67 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       onChanged: (v) {
                         if (v != null) {
                           appState.setTranslation(v);
-                          setSheet(() {});
-                          setState(() {});
+                          changed();
                         }
                       },
                     ),
+                    if (!TranslationRepository.instance.isAvailable(
+                      appState.translationId,
+                    ))
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          top: 4,
+                          start: 4,
+                        ),
+                        child: Text(
+                          tr('translation_unavailable'),
+                          style: TextStyle(fontSize: 12, color: p.muted),
+                        ),
+                      ),
+                    if (appState.showTranslation) ...[
+                      const SizedBox(height: 12),
+                      label(
+                        Icons.format_size_rounded,
+                        trf('translation_text_size_n', {
+                          'n': appState.translationFontSize.round(),
+                        }),
+                      ),
+                      Slider(
+                        value: appState.translationFontSize,
+                        min: 12,
+                        max: 26,
+                        divisions: 14,
+                        onChanged: (v) {
+                          appState.update(
+                            () => appState.translationFontSize = v,
+                          );
+                          changed();
+                        },
+                      ),
+                    ],
                   ],
                 ),
-                if (!TranslationRepository.instance.isAvailable(
-                  appState.translationId,
-                ))
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4, left: 4),
-                    child: Text(
-                      tr('translation_unavailable'),
-                      style: TextStyle(fontSize: 12, color: p.muted),
-                    ),
-                  ),
-              ],
+              ),
             ),
-          ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// Hifz (memorisation) mode for this surah, starting at the first
+  /// verse on screen. Lives in the memorisation test screen (one place
+  /// for all memorisation tools), opened straight into a Hifz session.
+  void _openHifz() {
+    final count = _surah.ayahCount;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TestModeScreen(
+          initialSurah: _surahNumber,
+          initialStartAyah: _firstVisibleAyah.clamp(1, count).toInt(),
+          initialEndAyah: count,
+          initialMode: TestMode.hifz,
+          autoStart: true,
         ),
       ),
     );
@@ -503,7 +653,15 @@ class _ReaderScreenState extends State<ReaderScreen> {
           const SizedBox(width: 8),
           circleButton(Icons.search_rounded, _openSearch),
           const SizedBox(width: 8),
-          circleButton(Icons.settings_outlined, _showTextSettings),
+          Tooltip(
+            message: tr('hifz_mode'),
+            child: circleButton(Icons.psychology_outlined, _openHifz),
+          ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: tr('reader_text_settings'),
+            child: circleButton(Icons.format_size_rounded, _showTextSettings),
+          ),
         ],
       ),
     );
@@ -575,9 +733,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         AudioService.instance.currentSurah.value == _surahNumber;
     // Yellow highlight on the playing verse, as in the reference.
     // A deeper gold-olive in dark mode so the text stays readable.
-    final highlight = isCurrent
-        ? const Color(0xFF7A6A1F)
-        : null;
+    final highlight = isCurrent ? const Color(0xFF7A6A1F) : null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Container(
@@ -769,7 +925,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
                       )
                       ? TextDirection.rtl
                       : TextDirection.ltr,
-                  style: TextStyle(fontSize: 15, height: 1.5, color: p.muted),
+                  style: TextStyle(
+                    fontSize: appState.translationFontSize,
+                    height: 1.5,
+                    color: p.muted,
+                  ),
                 ),
               ),
           ],

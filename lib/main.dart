@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -31,6 +30,7 @@ import 'screens/search_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/tasbih_screen.dart';
 import 'screens/test_mode_screen.dart';
+import 'testmode/test_mode.dart';
 import 'screens/widget_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -50,6 +50,21 @@ Future<void> main() async {
   } catch (_) {
     // Translation assets unavailable on this run; the app opens anyway.
   }
+  // Verse-of-the-day / reading-goal notification taps open the reader.
+  NotificationService.onOpenVerse = (surah, ayah) {
+    if (!appState.onboardingDone) return;
+    final repo = QuranRepository.instance;
+    if (!repo.loaded || surah < 1 || surah > 114) return;
+    final count = repo.surah(surah).ayahCount;
+    QubaApp.navigatorKey.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReaderScreen(
+          surahNumber: surah,
+          initialAyah: ayah.clamp(1, count).toInt(),
+        ),
+      ),
+    );
+  };
   runApp(const QubaApp());
   // Register prayer alerts after the first frame so startup stays instant.
   WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -187,6 +202,13 @@ class _ShellState extends State<Shell> {
         return const WordByWordScreen();
       case 'testmode':
         return const TestModeScreen();
+      case 'hifz':
+        // Hifz (memorisation) lives in the test screen; open it with the
+        // Hifz mode chosen, on the surah being read.
+        return TestModeScreen(
+          initialSurah: appState.lastReadSurah.clamp(1, 114).toInt(),
+          initialMode: TestMode.hifz,
+        );
       case 'ramadan':
         return const RamadanScreen();
       case 'widget':
