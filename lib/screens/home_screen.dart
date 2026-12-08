@@ -491,9 +491,7 @@ class _HomeScreenState extends State<HomeScreen> {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
-                color: active
-                    ? Colors.white.withValues(alpha: 0.85)
-                    : p.muted,
+                color: active ? Colors.white.withValues(alpha: 0.85) : p.muted,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -546,11 +544,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(width: 2),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: p.accent,
-                  ),
+                  Icon(Icons.chevron_right_rounded, size: 20, color: p.accent),
                 ],
               ),
             ),
@@ -679,9 +673,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       end: Alignment.bottomRight,
                       colors: [Color(0xFF0A6E51), Color(0xFF05432F)],
                     ),
-                    border: Border.all(
-                      color: p.gold.withValues(alpha: 0.6),
-                    ),
+                    border: Border.all(color: p.gold.withValues(alpha: 0.6)),
                   ),
                   child: const Icon(
                     Icons.play_arrow_rounded,
@@ -701,7 +693,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _shortcuts(BuildContext context) {
     final items = <(IconData, String, VoidCallback)>[
       (Icons.auto_stories_outlined, tr('quran'), () => widget.onGoTab(1)),
-      (Icons.explore_outlined, tr('qibla'), () => widget.onOpenFeature('qibla')),
+      (
+        Icons.explore_outlined,
+        tr('qibla'),
+        () => widget.onOpenFeature('qibla'),
+      ),
       (
         Icons.radio_button_checked_outlined,
         tr('tasbih'),
@@ -719,7 +715,12 @@ class _HomeScreenState extends State<HomeScreen> {
         for (var i = 0; i < items.length; i++) ...[
           if (i > 0) const SizedBox(width: QubaSpace.md),
           Expanded(
-            child: _shortcutTile(context, items[i].$1, items[i].$2, items[i].$3),
+            child: _shortcutTile(
+              context,
+              items[i].$1,
+              items[i].$2,
+              items[i].$3,
+            ),
           ),
         ],
       ],
@@ -798,7 +799,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: () => widget.onGoTab(2),
                 child: Text(
                   tr('hadith_title'),
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.ink),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: p.ink,
+                  ),
                 ),
               )
             else

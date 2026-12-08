@@ -59,7 +59,8 @@ const Map<String, Map<String, String>> extraStrings = {
     "hadith_page": "Halaman {page} dari {total}",
     "hadith_previous": "Sebelumnya",
     "hadith_next": "Berikutnya",
-    "hadith_unavailable_lang": "Terjemahan ini belum tersedia dalam {language}.",
+    "hadith_unavailable_lang":
+        "Terjemahan ini belum tersedia dalam {language}.",
     "tafsir": "Tafsir",
     "extras_everyday": "Alat harian",
     "extras_study": "Belajar",
@@ -486,7 +487,8 @@ const Map<String, Map<String, String>> extraStrings = {
     "hadith_page": "Page {page} sur {total}",
     "hadith_previous": "Précédent",
     "hadith_next": "Suivant",
-    "hadith_unavailable_lang": "Cette traduction n’est pas disponible en {language}.",
+    "hadith_unavailable_lang":
+        "Cette traduction n’est pas disponible en {language}.",
     "tafsir": "Tafsir",
     "extras_everyday": "Outils du quotidien",
     "extras_study": "Étude",

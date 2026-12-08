@@ -63,9 +63,8 @@ class _AmbientBackgroundPainter extends CustomPainter {
         c,
         r,
         Paint()
-          ..shader = RadialGradient(
-            colors: [color, color.withValues(alpha: 0)],
-          ).createShader(Rect.fromCircle(center: c, radius: r)),
+          ..shader = RadialGradient(colors: [color, color.withValues(alpha: 0)])
+              .createShader(Rect.fromCircle(center: c, radius: r)),
       );
     }
 
@@ -328,10 +327,7 @@ class GoldMedallionIcon extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: p.dark
-              ? [
-                  p.gold.withValues(alpha: 0.18),
-                  p.gold.withValues(alpha: 0.06),
-                ]
+              ? [p.gold.withValues(alpha: 0.18), p.gold.withValues(alpha: 0.06)]
               : [QubaColors.mintActive, const Color(0xFFF4EBDB)],
         ),
         border: Border.all(

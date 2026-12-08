@@ -575,9 +575,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
         AudioService.instance.currentSurah.value == _surahNumber;
     // Yellow highlight on the playing verse, as in the reference.
     // A deeper gold-olive in dark mode so the text stays readable.
-    final highlight = isCurrent
-        ? const Color(0xFF7A6A1F)
-        : null;
+    final highlight = isCurrent ? const Color(0xFF7A6A1F) : null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Container(

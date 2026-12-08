@@ -286,7 +286,11 @@ class _HadithScreenState extends State<HadithScreen> {
                 const SizedBox(height: 4),
                 Text(
                   trf('hadith_count', {'n': category.count}),
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.emerald),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: p.emerald,
+                  ),
                 ),
               ],
             ),
@@ -300,12 +304,28 @@ class _HadithScreenState extends State<HadithScreen> {
 
   IconData _categoryIcon(String categoryId) {
     final title = _repo.categoryTitle(categoryId, _languageCode).toLowerCase();
-    if (title.contains('quran') || title.contains('qur')) return Icons.menu_book_rounded;
-    if (title.contains('prayer') || title.contains('worship') || title.contains('jurisprudence')) return Icons.mosque_rounded;
-    if (title.contains('creed') || title.contains('faith')) return Icons.favorite_rounded;
-    if (title.contains('virtue') || title.contains('manners') || title.contains('ethic')) return Icons.spa_rounded;
-    if (title.contains('seerah') || title.contains('history')) return Icons.history_edu_rounded;
-    if (title.contains('dawah') || title.contains('call')) return Icons.campaign_rounded;
+    if (title.contains('quran') || title.contains('qur')) {
+      return Icons.menu_book_rounded;
+    }
+    if (title.contains('prayer') ||
+        title.contains('worship') ||
+        title.contains('jurisprudence')) {
+      return Icons.mosque_rounded;
+    }
+    if (title.contains('creed') || title.contains('faith')) {
+      return Icons.favorite_rounded;
+    }
+    if (title.contains('virtue') ||
+        title.contains('manners') ||
+        title.contains('ethic')) {
+      return Icons.spa_rounded;
+    }
+    if (title.contains('seerah') || title.contains('history')) {
+      return Icons.history_edu_rounded;
+    }
+    if (title.contains('dawah') || title.contains('call')) {
+      return Icons.campaign_rounded;
+    }
     return Icons.auto_stories_rounded;
   }
 

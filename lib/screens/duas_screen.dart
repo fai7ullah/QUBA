@@ -130,11 +130,7 @@ final List<DuaDisplayCategory> duaDisplayCategories = [
     Icons.self_improvement,
     _byCategory('After prayer (adhkar)'),
   ),
-  DuaDisplayCategory(
-    'Children',
-    Icons.child_care,
-    _byCategory('For children'),
-  ),
+  DuaDisplayCategory('Children', Icons.child_care, _byCategory('For children')),
   DuaDisplayCategory(
     'Daily Dhikr',
     Icons.wb_twilight,
@@ -351,10 +347,7 @@ class _DuaCategoryScreenState extends State<_DuaCategoryScreen> {
             ),
           ] else ...[
             const SizedBox(height: 8),
-            Text(
-              dua.source,
-              style: TextStyle(fontSize: 12.5, color: p.muted),
-            ),
+            Text(dua.source, style: TextStyle(fontSize: 12.5, color: p.muted)),
           ],
         ],
       ),

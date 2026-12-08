@@ -118,11 +118,11 @@ class _TasbihScreenState extends State<TasbihScreen> {
 
               return SingleChildScrollView(
                 padding: const EdgeInsetsDirectional.fromSTEB(
-                QubaSpace.page,
-                QubaSpace.md,
-                QubaSpace.page,
-                QubaSpace.xxl,
-              ),
+                  QubaSpace.page,
+                  QubaSpace.md,
+                  QubaSpace.page,
+                  QubaSpace.xxl,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

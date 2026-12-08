@@ -175,7 +175,10 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     if (!QuranRepository.instance.indopakAvailable)
                       Padding(
-                        padding: const EdgeInsetsDirectional.only(top: 6, start: 4),
+                        padding: const EdgeInsetsDirectional.only(
+                          top: 6,
+                          start: 4,
+                        ),
                         child: Text(
                           tr('indopak_unavailable'),
                           style: TextStyle(fontSize: 12, color: p.muted),

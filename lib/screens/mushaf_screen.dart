@@ -1305,26 +1305,26 @@ class _MushafPageState extends State<_MushafPage> {
                       ),
                     ),
                   ),
-              Expanded(
-                // Always a scroll view so a hair of measurement error
-                // clips instead of overflowing; scrolling is only
-                // enabled when the page genuinely needs it.
-                child: SingleChildScrollView(
-                  physics: fit.scrolls
-                      ? const ClampingScrollPhysics()
-                      : const NeverScrollableScrollPhysics(),
-                  child: Padding(
-                    padding: EdgeInsets.only(top: topPad),
-                    child: _buildContent(
-                      context,
-                      p,
-                      layout,
-                      fit.fontSize,
-                      fontFamily,
+                  Expanded(
+                    // Always a scroll view so a hair of measurement error
+                    // clips instead of overflowing; scrolling is only
+                    // enabled when the page genuinely needs it.
+                    child: SingleChildScrollView(
+                      physics: fit.scrolls
+                          ? const ClampingScrollPhysics()
+                          : const NeverScrollableScrollPhysics(),
+                      child: Padding(
+                        padding: EdgeInsets.only(top: topPad),
+                        child: _buildContent(
+                          context,
+                          p,
+                          layout,
+                          fit.fontSize,
+                          fontFamily,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
                   SizedBox(
                     height: kMushafBottomBarHeight,
                     child: _bottomBar(context, p, hizb),
