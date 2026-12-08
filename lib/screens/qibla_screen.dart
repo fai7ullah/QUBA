@@ -28,6 +28,10 @@ class _QiblaScreenState extends State<QiblaScreen> {
   bool _compassUnavailable = false;
   bool _wasAligned = false;
 
+  /// Unwrapped dial rotation in turns (never jumps 359°→0°), so the
+  /// animated dial always takes the short way round.
+  double _turns = 0;
+
   double get _bearing => QiblaMath.bearing(appState.lat, appState.lng);
 
   /// Great-circle distance to the Kaaba in kilometres (haversine).
@@ -69,6 +73,11 @@ class _QiblaScreenState extends State<QiblaScreen> {
           HapticFeedback.heavyImpact();
         }
         setState(() {
+          final target = -heading / 360;
+          var delta = (target - _turns) % 1;
+          if (delta > 0.5) delta -= 1;
+          if (delta < -0.5) delta += 1;
+          _turns += delta;
           _heading = heading;
           _wasAligned = aligned;
         });
@@ -113,40 +122,16 @@ class _QiblaScreenState extends State<QiblaScreen> {
                     subtitle: trLocation(appState.locationName),
                   ),
                   const SizedBox(height: QubaSpace.xl),
-                  // Compass dial: rotates with the heading so the gold
-                  // Kaaba marker sits at the top when facing Qibla.
+                  // Compass: the dial (with N and the Kaaba fixed at the
+                  // Qibla point on it) turns with the phone; the gold
+                  // needle is the top of the phone. Facing Qibla = the
+                  // needle lands on the Kaaba, the rim glows gold.
                   Center(
-                    child: SizedBox(
-                      width: 280,
-                      height: 280,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          GlassCard(
-                            radius: 140,
-                            padding: EdgeInsets.zero,
-                            child: Transform.rotate(
-                              angle: -(heading ?? 0) * math.pi / 180,
-                              child: CustomPaint(
-                                size: const Size(280, 280),
-                                painter: _CompassRosePainter(
-                                  bearing: bearing,
-                                  palette: p,
-                                ),
-                              ),
-                            ),
-                          ),
-                          // Fixed marker: the top of the phone.
-                          Positioned(
-                            top: 6,
-                            child: Icon(
-                              Icons.navigation_rounded,
-                              size: 26,
-                              color: aligned ? p.emerald : p.gold,
-                            ),
-                          ),
-                        ],
-                      ),
+                    child: _QiblaCompass(
+                      turns: live ? _turns : 0,
+                      bearing: bearing,
+                      live: live,
+                      aligned: aligned,
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -315,112 +300,120 @@ class _QiblaScreenState extends State<QiblaScreen> {
   }
 }
 
-/// Compass rose: outer ring, tick marks, cardinal letters and the gold
-/// Kaaba marker (diamond + guide line) at the Qibla bearing. Drawn
-/// north-up; the parent rotates the whole dial by the live heading.
-class _CompassRosePainter extends CustomPainter {
-  _CompassRosePainter({required this.bearing, required this.palette});
+/// Image compass: emerald/gold dial with the Kaaba pinned at the Qibla
+/// bearing. The Kaaba never moves along the needle; it stays on the
+/// dial and is kept upright while the dial turns.
+class _QiblaCompass extends StatelessWidget {
+  const _QiblaCompass({
+    required this.turns,
+    required this.bearing,
+    required this.live,
+    required this.aligned,
+  });
+
+  final double turns;
   final double bearing;
-  final QubaPalette palette;
+  final bool live;
+  final bool aligned;
+
+  static const double _size = 300;
+  static const double _kaaba = 34;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final c = Offset(size.width / 2, size.height / 2);
-    final r = size.width / 2;
-
-    // Outer ring.
-    canvas.drawCircle(
-      c,
-      r - 10,
-      Paint()
-        ..color = palette.gold.withValues(alpha: 0.55)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
-    );
-    canvas.drawCircle(
-      c,
-      r - 26,
-      Paint()
-        ..color = palette.cardBorder
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
-    );
-
-    // Tick marks every 6°, longer every 30°.
-    for (var deg = 0; deg < 360; deg += 6) {
-      final a = (deg - 90) * math.pi / 180;
-      final major = deg % 30 == 0;
-      final r1 = r - (major ? 26 : 19);
-      final r2 = r - 12;
-      canvas.drawLine(
-        Offset(c.dx + r1 * math.cos(a), c.dy + r1 * math.sin(a)),
-        Offset(c.dx + r2 * math.cos(a), c.dy + r2 * math.sin(a)),
-        Paint()
-          ..color = major ? palette.gold : palette.muted.withValues(alpha: 0.5)
-          ..strokeWidth = major ? 2 : 1,
-      );
-    }
-
-    // Cardinal letters.
-    const cardinals = ['N', 'E', 'S', 'W'];
-    for (var i = 0; i < 4; i++) {
-      final a = (i * 90 - 90) * math.pi / 180;
-      final pos = Offset(
-        c.dx + (r - 46) * math.cos(a),
-        c.dy + (r - 46) * math.sin(a),
-      );
-      final tp = TextPainter(
-        text: TextSpan(
-          text: cardinals[i],
-          style: TextStyle(
-            color: i == 0 ? palette.emerald : palette.muted,
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
+  Widget build(BuildContext context) {
+    const r = _size / 2;
+    const kaabaR = r * 0.74;
+    final ba = bearing * math.pi / 180;
+    final kx = kaabaR * math.sin(ba);
+    final ky = -kaabaR * math.cos(ba);
+    const needleTip = kaabaR - _kaaba / 2 - 3;
+    const needleSize = 860 * needleTip / 318;
+    const spin = Duration(milliseconds: 280);
+    return SizedBox(
+      width: _size,
+      height: _size,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          // Gold glow when facing the Qibla.
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 350),
+            width: _size,
+            height: _size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFFDE8C)
+                      .withValues(alpha: aligned ? 0.85 : 0.0),
+                  blurRadius: aligned ? 36 : 0,
+                  spreadRadius: aligned ? 6 : 0,
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.18),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
           ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
-    }
-
-    // Guide line from the centre to the Qibla marker.
-    final ba = (bearing - 90) * math.pi / 180;
-    final markerPos = Offset(
-      c.dx + (r - 72) * math.cos(ba),
-      c.dy + (r - 72) * math.sin(ba),
-    );
-    canvas.drawLine(
-      c,
-      markerPos,
-      Paint()
-        ..color = palette.gold.withValues(alpha: 0.55)
-        ..strokeWidth = 1.5,
-    );
-
-    // Gold diamond Kaaba marker.
-    const ms = 11.0;
-    final diamond = Path()
-      ..moveTo(markerPos.dx, markerPos.dy - ms)
-      ..lineTo(markerPos.dx + ms, markerPos.dy)
-      ..lineTo(markerPos.dx, markerPos.dy + ms)
-      ..lineTo(markerPos.dx - ms, markerPos.dy)
-      ..close();
-    canvas.drawPath(diamond, Paint()..color = palette.gold);
-    canvas.drawCircle(markerPos, 3.5, Paint()..color = palette.emeraldDeep);
-
-    // Centre dot.
-    canvas.drawCircle(c, 5, Paint()..color = palette.emerald);
-    canvas.drawCircle(
-      c,
-      9,
-      Paint()
-        ..color = palette.emerald.withValues(alpha: 0.35)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5,
+          AnimatedRotation(
+            turns: turns,
+            duration: spin,
+            curve: Curves.easeOut,
+            child: SizedBox(
+              width: _size,
+              height: _size,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Image.asset(
+                    'assets/images/qibla_dial.webp',
+                    width: _size,
+                    height: _size,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                  Transform.translate(
+                    offset: Offset(kx, ky),
+                    child: AnimatedRotation(
+                      turns: -turns,
+                      duration: spin,
+                      curve: Curves.easeOut,
+                      child: AnimatedScale(
+                        scale: aligned ? 1.18 : 1.0,
+                        duration: const Duration(milliseconds: 300),
+                        child: Image.asset(
+                          'assets/images/qibla_kaaba.webp',
+                          width: _kaaba,
+                          height: _kaaba,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // Needle: the top of the phone. Without a compass it points
+          // at the Kaaba on a north-up dial instead.
+          IgnorePointer(
+            child: Transform.rotate(
+              angle: live ? 0 : ba,
+              child: OverflowBox(
+                maxWidth: needleSize,
+                maxHeight: needleSize,
+                child: Image.asset(
+                  'assets/images/qibla_needle.webp',
+                  width: needleSize,
+                  height: needleSize,
+                  filterQuality: FilterQuality.medium,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
-
-  @override
-  bool shouldRepaint(covariant _CompassRosePainter oldDelegate) =>
-      oldDelegate.bearing != bearing || oldDelegate.palette != palette;
 }
