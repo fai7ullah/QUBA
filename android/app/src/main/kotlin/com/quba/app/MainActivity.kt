@@ -32,6 +32,39 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        MethodChannel(messenger, "quba/adhan_alarm").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "schedule" -> {
+                    val raw = call.argument<List<Any?>>("items") ?: emptyList()
+                    val items = ArrayList<org.json.JSONObject>()
+                    for (r in raw) {
+                        val m = r as? Map<*, *> ?: continue
+                        val at = (m["at"] as? Number)?.toLong() ?: continue
+                        items.add(
+                            org.json.JSONObject()
+                                .put("at", at)
+                                .put("raw", m["raw"] as? String ?: "")
+                                .put("title", m["title"] as? String ?: "")
+                                .put("body", m["body"] as? String ?: "")
+                        )
+                    }
+                    result.success(AdhanAlarm.schedule(this, items))
+                }
+                "test" -> {
+                    val item = org.json.JSONObject()
+                        .put("at", call.argument<Number>("at")?.toLong() ?: 0L)
+                        .put("raw", call.argument<String>("raw") ?: "")
+                        .put("title", call.argument<String>("title") ?: "")
+                        .put("body", call.argument<String>("body") ?: "")
+                    result.success(AdhanAlarm.scheduleTest(this, item))
+                }
+                "disable" -> {
+                    AdhanAlarm.disable(this)
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(messenger, "quba/silent").setMethodCallHandler { call, result ->
             when (call.method) {
                 "hasAccess" -> result.success(SilentMode.hasAccess(this))

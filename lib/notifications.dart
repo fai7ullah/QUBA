@@ -362,7 +362,35 @@ class NotificationService {
     var scheduled = 0;
     var failed = 0;
     var exactUsed = false;
+    // Native Adhan first: QUBA plays the Adhan itself (alarm stream),
+    // which OEM builds cannot mute the way they mute a channel sound.
+    final nativeItems = <AdhanAlarmItem>[];
     for (var day = 0; day < 7; day++) {
+      final date = now.add(Duration(days: day));
+      for (final e in PrayerService.dayList(date, state)) {
+        if (state.prayerNotify[e.name] != true) continue;
+        if (!e.time.isAfter(now)) continue;
+        final s = e.name == 'Fajr' ? fajrSound : mainSound;
+        nativeItems.add(
+          AdhanAlarmItem(
+            e.time,
+            s.raw,
+            trf('notif_title', {'prayer': trPrayer(e.name)}),
+            trf('notif_body', {'prayer': trPrayer(e.name)}),
+          ),
+        );
+      }
+    }
+    final nativeCount = await AdhanAlarmBridge.instance.schedule(nativeItems);
+    final useNative = nativeCount >= 0 && nativeCount == nativeItems.length;
+    if (useNative) {
+      scheduled = nativeCount;
+      exactUsed = canExact;
+    } else if (nativeCount > 0) {
+      // Partly set: drop them so no prayer alerts twice.
+      await AdhanAlarmBridge.instance.disable();
+    }
+    for (var day = 0; day < 7 && !useNative; day++) {
       final date = now.add(Duration(days: day));
       final entries = PrayerService.dayList(date, state);
       for (var i = 0; i < entries.length; i++) {
@@ -954,6 +982,15 @@ class NotificationService {
       final canExact = await _canScheduleExact();
       // The test plays the Adhan chosen for the other prayers.
       final sound = AdhanSound.forPrayer('Dhuhr', appState.adhanVoice, 'same');
+      final nativeOk = await AdhanAlarmBridge.instance.test(
+        AdhanAlarmItem(
+          DateTime.now().add(const Duration(minutes: 1)),
+          sound.raw,
+          tr('notif_test_title'),
+          tr('notif_test_body'),
+        ),
+      );
+      if (nativeOk) return true;
       await _ensureAdhanChannel(sound);
       await _plugin.zonedSchedule(
         testNotificationId,

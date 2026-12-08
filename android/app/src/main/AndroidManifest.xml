@@ -18,6 +18,9 @@
          mode needs Do Not Disturb access, which the user grants in the
          system settings page QUBA opens from Settings. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
+    <!-- Adhan played by QUBA itself (AdhanService) at prayer time. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
 
     <application
         android:label="QUBA"
@@ -71,6 +74,21 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+
+        <!-- Native Adhan: alarm-clock alarms -> AdhanService plays the
+             Adhan on the alarm stream (see AdhanAlarm.kt). -->
+        <receiver android:exported="false" android:name=".AdhanAlarmReceiver" />
+        <receiver android:exported="false" android:name=".AdhanBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+        <service
+            android:name=".AdhanService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <!-- Home-screen widget (phase 2): next prayer + countdown + Hijri.
              Provider: com.quba.app.QubaWidgetProvider; data is pushed from

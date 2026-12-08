@@ -82,6 +82,59 @@ class AdhanPreview {
   }
 }
 
+/// Native Adhan alarms: QUBA plays the Adhan itself on the alarm stream
+/// at prayer time (AdhanAlarm.kt), because some phones (OPPO/ColorOS)
+/// show the notification but drop its channel sound.
+class AdhanAlarmBridge {
+  AdhanAlarmBridge._();
+  static final AdhanAlarmBridge instance = AdhanAlarmBridge._();
+
+  static const _channel = MethodChannel('quba/adhan_alarm');
+
+  /// Replaces every native Adhan alarm. Returns how many were set, or -1
+  /// when the native side is unavailable (then use notifications).
+  Future<int> schedule(List<AdhanAlarmItem> items) async {
+    try {
+      return await _channel.invokeMethod<int>('schedule', {
+            'items': [for (final i in items) i.toMap()],
+          }) ??
+          -1;
+    } catch (e) {
+      debugPrint('QUBA: native adhan schedule failed: $e');
+      return -1;
+    }
+  }
+
+  Future<bool> test(AdhanAlarmItem item) async {
+    try {
+      return await _channel.invokeMethod<bool>('test', item.toMap()) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> disable() async {
+    try {
+      await _channel.invokeMethod('disable');
+    } catch (_) {}
+  }
+}
+
+class AdhanAlarmItem {
+  const AdhanAlarmItem(this.at, this.raw, this.title, this.body);
+  final DateTime at;
+  final String raw;
+  final String title;
+  final String body;
+
+  Map<String, Object> toMap() => {
+    'at': at.millisecondsSinceEpoch,
+    'raw': raw,
+    'title': title,
+    'body': body,
+  };
+}
+
 /// Auto-silent during prayer (Android ringer mode, needs Do Not Disturb
 /// access).
 class SilentModeBridge {
