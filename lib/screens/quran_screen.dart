@@ -8,6 +8,7 @@ import '../data.dart';
 import '../i18n.dart';
 import '../juz_data.dart';
 import '../theme.dart';
+import '../feel.dart';
 import '../widgets.dart';
 import 'notes_screen.dart';
 
@@ -107,7 +108,27 @@ class _QuranScreenState extends State<QuranScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (marks.isEmpty)
-                  Text(tr('no_bookmarks'))
+                  Expanded(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        child: EmptyState(
+                          compact: true,
+                          icon: Icons.bookmark_border_rounded,
+                          title: tr('empty_bookmarks_title'),
+                          hint: tr('empty_bookmarks_hint'),
+                          actionLabel: tr('empty_open_quran'),
+                          actionIcon: Icons.menu_book_rounded,
+                          onAction: () {
+                            Navigator.pop(ctx);
+                            widget.onOpenReader(
+                              appState.lastReadSurah,
+                              appState.lastReadAyah,
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  )
                 else
                   Expanded(
                     child: ListView.builder(
@@ -145,11 +166,13 @@ class _QuranScreenState extends State<QuranScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = QubaPalette.of(context);
     final repo = QuranRepository.instance;
     if (!repo.loaded) {
-      return Center(
-        child: Text(tr('loading'), style: TextStyle(color: p.muted)),
+      return QubaSkeleton(
+        count: 6,
+        scrollable: true,
+        label: tr('loading'),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       );
     }
     return AnimatedBuilder(
@@ -159,7 +182,11 @@ class _QuranScreenState extends State<QuranScreen> {
           _header(context),
           _continueCard(context),
           _toggle(context),
-          Expanded(child: _showJuz ? _juzList(context) : _surahList(context)),
+          Expanded(
+            child: QubaFadeIn(
+              child: _showJuz ? _juzList(context) : _surahList(context),
+            ),
+          ),
         ],
       ),
     );
@@ -439,7 +466,10 @@ class _QuranScreenState extends State<QuranScreen> {
                     tooltip: bookmarked
                         ? tr('remove_bookmark')
                         : tr('bookmark'),
-                    onPressed: () => appState.toggleBookmark(s.number, 1),
+                    onPressed: () {
+                      qubaConfirmHaptic();
+                      appState.toggleBookmark(s.number, 1);
+                    },
                   ),
                 ],
               ),
@@ -515,8 +545,10 @@ class _QuranScreenState extends State<QuranScreen> {
                     tooltip: bookmarked
                         ? tr('remove_bookmark')
                         : tr('bookmark'),
-                    onPressed: () =>
-                        appState.toggleBookmark(j.startSurah, j.startAyah),
+                    onPressed: () {
+                      qubaConfirmHaptic();
+                      appState.toggleBookmark(j.startSurah, j.startAyah);
+                    },
                   ),
                 ],
               ),

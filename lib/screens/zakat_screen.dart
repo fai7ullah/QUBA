@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../i18n.dart';
 import '../theme.dart';
+import '../feel.dart';
 import '../widgets.dart';
 import '../zakat/zakat.dart';
 
@@ -229,10 +230,7 @@ class _ZakatScreenState extends State<ZakatScreen> {
                   TitleRow(title: tr('zakat'), subtitle: tr('zakat_subtitle')),
                   const SizedBox(height: QubaSpace.xl),
                   if (i == null)
-                    const Padding(
-                      padding: EdgeInsets.all(40),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
+                    const QubaSkeleton(count: 3)
                   else
                     ..._content(p, i),
                 ],
@@ -742,9 +740,13 @@ class _CurrencyPickerState extends State<_CurrencyPicker> {
               Expanded(
                 child: list.isEmpty
                     ? Center(
-                        child: Text(
-                          tr('zakat_no_currency'),
-                          style: TextStyle(color: p.muted),
+                        child: SingleChildScrollView(
+                          child: EmptyState(
+                            compact: true,
+                            icon: Icons.search_off_rounded,
+                            title: tr('zakat_no_currency'),
+                            hint: tr('try_different_words'),
+                          ),
                         ),
                       )
                     : ListView.separated(

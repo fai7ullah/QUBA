@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../app_state.dart';
 import '../i18n.dart';
 import '../theme.dart';
+import '../feel.dart';
 import '../widgets.dart';
 
 /// Qaza (missed prayers) tracker: how many of each prayer are still
@@ -158,11 +159,13 @@ class QazaScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 14),
                   if (total == 0) ...[
-                    Text(
-                      tr('qaza_empty'),
-                      style: TextStyle(fontSize: 13.5, color: p.muted),
+                    EmptyState(
+                      compact: true,
+                      icon: Icons.check_rounded,
+                      title: tr('empty_qaza_title'),
+                      hint: tr('qaza_empty'),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 6),
                   ],
                   GlassCard(
                     padding: const EdgeInsets.symmetric(

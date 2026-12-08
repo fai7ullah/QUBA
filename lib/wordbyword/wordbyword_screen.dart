@@ -5,6 +5,7 @@ import '../data.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../translation_data.dart';
+import '../feel.dart';
 import '../widgets.dart';
 import 'wbw_repo.dart';
 
@@ -168,18 +169,12 @@ class _WbwContentState extends State<_WbwContent> {
         children: [
           _header(p),
           Expanded(
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 12),
-                  Text(
-                    tr('wbw_loading'),
-                    style: TextStyle(fontSize: 14, color: p.muted),
-                  ),
-                ],
-              ),
+            child: QubaSkeleton(
+              kind: SkeletonKind.verse,
+              count: 4,
+              scrollable: true,
+              label: tr('wbw_loading'),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             ),
           ),
         ],

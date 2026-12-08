@@ -5,6 +5,7 @@ import '../data.dart';
 import '../i18n.dart';
 import '../testmode/test_mode.dart';
 import '../theme.dart';
+import '../feel.dart';
 import '../widgets.dart';
 
 /// Memorisation test mode: pick a surah + ayah range + mode, then quiz
@@ -168,7 +169,11 @@ class _TestModeScreenState extends State<TestModeScreen> {
             animation: appState,
             builder: (context, _) {
               if (!QuranRepository.instance.loaded) {
-                return const Center(child: CircularProgressIndicator());
+                return const QubaSkeleton(
+                  count: 4,
+                  scrollable: true,
+                  padding: EdgeInsets.fromLTRB(20, 24, 20, 0),
+                );
               }
               return SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),

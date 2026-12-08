@@ -8,6 +8,7 @@ import '../content.dart';
 import '../decor.dart';
 import '../i18n.dart';
 import '../theme.dart';
+import '../feel.dart';
 import '../widgets.dart';
 
 /// The 99 Names of Allah: decorated header, search, and a uniform
@@ -158,29 +159,19 @@ class _NamesScreenState extends State<NamesScreen> {
               Expanded(
                 child: filtered.isEmpty
                     ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.search_off_rounded,
-                              size: 44,
-                              color: p.muted,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              tr('no_names_found'),
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: p.ink,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              tr('try_different_spelling'),
-                              style: TextStyle(fontSize: 14, color: p.muted),
-                            ),
-                          ],
+                        child: SingleChildScrollView(
+                          child: EmptyState(
+                            compact: true,
+                            icon: Icons.search_off_rounded,
+                            title: tr('no_names_found'),
+                            hint: tr('try_different_spelling'),
+                            actionLabel: tr('empty_clear_search'),
+                            actionIcon: Icons.close_rounded,
+                            onAction: () {
+                              _controller.clear();
+                              setState(() => _query = '');
+                            },
+                          ),
                         ),
                       )
                     : ValueListenableBuilder<int?>(

@@ -5,6 +5,7 @@ import '../data.dart';
 import '../i18n.dart';
 import '../theme.dart';
 import '../translation_data.dart';
+import '../feel.dart';
 import '../widgets.dart';
 import 'tafsir_repo.dart';
 
@@ -169,18 +170,12 @@ class _TafsirContentState extends State<_TafsirContent> {
         children: [
           _header(p),
           Expanded(
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 12),
-                  Text(
-                    tr('tafsir_loading'),
-                    style: TextStyle(fontSize: 14, color: p.muted),
-                  ),
-                ],
-              ),
+            child: QubaSkeleton(
+              kind: SkeletonKind.text,
+              count: 4,
+              scrollable: true,
+              label: tr('tafsir_loading'),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             ),
           ),
         ],

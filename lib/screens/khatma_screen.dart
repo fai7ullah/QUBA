@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../data.dart';
 import '../i18n.dart';
 import '../theme.dart';
+import '../feel.dart';
 import '../widgets.dart';
 
 /// Khatma plan: finish the whole Quran in 7, 30 or 90 days, starting
@@ -82,11 +83,12 @@ class _KhatmaScreenState extends State<KhatmaScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       TitleRow(title: tr('khatma')),
-                      const SizedBox(height: 40),
-                      Center(
-                        child: Text(
-                          tr('loading'),
-                          style: TextStyle(color: p.muted),
+                      const SizedBox(height: 24),
+                      Expanded(
+                        child: QubaSkeleton(
+                          count: 3,
+                          scrollable: true,
+                          label: tr('loading'),
                         ),
                       ),
                     ],
