@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../i18n.dart';
 import '../theme.dart';
+import '../feel.dart';
 import '../widgets.dart';
 import 'hadith_repo.dart';
 
@@ -195,26 +196,7 @@ class _HadithScreenState extends State<HadithScreen> {
   }
 
   Widget _loadingCard(QubaPalette p) {
-    return GlassCard(
-      radius: 20,
-      padding: const EdgeInsets.all(18),
-      child: Row(
-        children: [
-          const SizedBox(
-            width: 22,
-            height: 22,
-            child: CircularProgressIndicator(strokeWidth: 2.4),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              tr('hadith_loading'),
-              style: TextStyle(fontSize: 15, color: p.ink),
-            ),
-          ),
-        ],
-      ),
-    );
+    return QubaSkeleton(count: 3, label: tr('hadith_loading'));
   }
 
   Widget _messageCard(QubaPalette p, String title, String body) {
@@ -332,10 +314,11 @@ class _HadithScreenState extends State<HadithScreen> {
   Widget _resultsSection(QubaPalette p) {
     final results = _results ?? const <HadithEncListItem>[];
     if (results.isEmpty) {
-      return _messageCard(
-        p,
-        tr('hadith_no_results'),
-        tr('hadith_no_results_body'),
+      return EmptyState(
+        compact: true,
+        icon: Icons.search_off_rounded,
+        title: tr('hadith_no_results'),
+        hint: tr('hadith_no_results_body'),
       );
     }
     return Column(
@@ -484,26 +467,12 @@ class _HadithCategoryScreenState extends State<_HadithCategoryScreen> {
               SectionLabel(tr('hadith_title')),
               const SizedBox(height: 10),
               if (_loading)
-                GlassCard(
-                  radius: 20,
-                  padding: const EdgeInsets.all(18),
-                  child: Row(
-                    children: [
-                      const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.4),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text(tr('hadith_loading'))),
-                    ],
-                  ),
-                )
+                QubaSkeleton(count: 4, label: tr('hadith_loading'))
               else if (_items.isEmpty)
-                GlassCard(
-                  radius: 20,
-                  padding: const EdgeInsets.all(18),
-                  child: Text(tr('hadith_no_results')),
+                EmptyState(
+                  compact: true,
+                  icon: Icons.auto_stories_rounded,
+                  title: tr('hadith_no_results'),
                 )
               else ...[
                 for (final item in _items) ...[
@@ -693,20 +662,10 @@ class _HadithDetailScreenState extends State<_HadithDetailScreen> {
               ),
               const SizedBox(height: 16),
               if (_loading)
-                GlassCard(
-                  radius: 20,
-                  padding: const EdgeInsets.all(18),
-                  child: Row(
-                    children: [
-                      const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.4),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(child: Text(tr('hadith_loading'))),
-                    ],
-                  ),
+                QubaSkeleton(
+                  kind: SkeletonKind.text,
+                  count: 2,
+                  label: tr('hadith_loading'),
                 )
               else if (detail == null)
                 GlassCard(

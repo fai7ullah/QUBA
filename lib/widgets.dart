@@ -111,14 +111,19 @@ class _QubaPressableState extends State<QubaPressable> {
   @override
   Widget build(BuildContext context) {
     if (widget.onTap == null) return widget.child;
+    // Reduce motion: no press-scale at all.
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      return widget.child;
+    }
     return Listener(
       onPointerDown: (_) => _set(true),
       onPointerUp: (_) => _set(false),
       onPointerCancel: (_) => _set(false),
       child: AnimatedScale(
         scale: _down ? widget.scale : 1,
-        duration: QubaMotion.fast,
-        curve: Curves.easeOut,
+        // Quick press-in, soft spring back on release.
+        duration: _down ? QubaMotion.fast : const Duration(milliseconds: 320),
+        curve: _down ? Curves.easeOut : Curves.easeOutBack,
         child: widget.child,
       ),
     );
@@ -152,6 +157,16 @@ class _QubaEntranceState extends State<QubaEntrance>
     curve: Curves.easeOutCubic,
   );
   Timer? _delay;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduce motion: show immediately, no stagger.
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _delay?.cancel();
+      _c.value = 1;
+    }
+  }
 
   @override
   void initState() {
@@ -442,7 +457,12 @@ class GlassSwitch extends StatelessWidget {
       enabled: enabled,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: enabled ? () => onChanged!(!value) : null,
+        onTap: enabled
+            ? () {
+                HapticFeedback.selectionClick();
+                onChanged!(!value);
+              }
+            : null,
         child: Opacity(
           opacity: enabled ? 1 : 0.45,
           child: SizedBox(
@@ -553,7 +573,12 @@ class GlassSegmentedControl<T> extends StatelessWidget {
                     child: InkWell(
                       borderRadius: BorderRadius.circular(20),
                       onTap: enabled
-                          ? () => onChanged!(segments[i].value)
+                          ? () {
+                              if (i != safeIndex) {
+                                HapticFeedback.selectionClick();
+                              }
+                              onChanged!(segments[i].value);
+                            }
                           : null,
                       child: Container(
                         height: 40,

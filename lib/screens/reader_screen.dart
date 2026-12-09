@@ -15,6 +15,7 @@ import '../share_card.dart';
 import '../tafsir/tafsir_screen.dart';
 import '../theme.dart';
 import '../translation_data.dart';
+import '../feel.dart';
 import '../widgets.dart';
 import '../testmode/test_mode.dart';
 import '../widgets/note_editor.dart';
@@ -551,27 +552,29 @@ class _ReaderScreenState extends State<ReaderScreen> {
                         // staying pinned at the top. It is not a verse:
                         // verse cards start at index _basmalaOffset and
                         // keep their 1-based numbers.
-                        return ScrollablePositionedList.builder(
-                          itemScrollController: _scrollController,
-                          itemPositionsListener: _positionsListener,
-                          padding: EdgeInsets.fromLTRB(
-                            16,
-                            4,
-                            16,
-                            audioActive ? 120 : 24,
+                        return QubaFadeIn(
+                          child: ScrollablePositionedList.builder(
+                            itemScrollController: _scrollController,
+                            itemPositionsListener: _positionsListener,
+                            padding: EdgeInsets.fromLTRB(
+                              16,
+                              4,
+                              16,
+                              audioActive ? 120 : 24,
+                            ),
+                            itemCount: surah.ayahCount + _basmalaOffset,
+                            itemBuilder: (context, i) {
+                              if (_basmalaOffset == 1 && i == 0) {
+                                return _basmalaHeader(context);
+                              }
+                              return _verseCard(
+                                context,
+                                surah.ayahs[i - _basmalaOffset],
+                                playingAyah,
+                                playing,
+                              );
+                            },
                           ),
-                          itemCount: surah.ayahCount + _basmalaOffset,
-                          itemBuilder: (context, i) {
-                            if (_basmalaOffset == 1 && i == 0) {
-                              return _basmalaHeader(context);
-                            }
-                            return _verseCard(
-                              context,
-                              surah.ayahs[i - _basmalaOffset],
-                              playingAyah,
-                              playing,
-                            );
-                          },
                         );
                       },
                     ),
@@ -815,6 +818,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
                             ? tr('remove_bookmark')
                             : tr('bookmark_verse'),
                         onPressed: () {
+                          qubaConfirmHaptic();
                           appState.toggleBookmark(_surahNumber, ayah.number);
                           setState(() {});
                         },

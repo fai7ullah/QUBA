@@ -5,6 +5,7 @@ import '../i18n.dart';
 import '../juz_data.dart';
 import '../search_match.dart';
 import '../theme.dart';
+import '../feel.dart';
 import '../widgets.dart';
 
 /// Quran search: surahs and juz by name/number (instant, forgiving
@@ -95,11 +96,10 @@ class _SearchScreenState extends State<SearchScreen> {
                 const SizedBox(height: 8),
                 Expanded(
                   child: !repo.loaded
-                      ? Center(
-                          child: Text(
-                            tr('loading'),
-                            style: TextStyle(color: p.muted),
-                          ),
+                      ? QubaSkeleton(
+                          count: 4,
+                          scrollable: true,
+                          label: tr('loading'),
                         )
                       : !searching
                       ? _hintState(p)
@@ -341,28 +341,17 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _emptyState(QubaPalette p) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.search_off_rounded, size: 48, color: p.muted),
-            const SizedBox(height: 16),
-            Text(
-              tr('search_no_results'),
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: p.ink,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              tr('try_different_words'),
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: p.muted, height: 1.6),
-            ),
-          ],
+      child: SingleChildScrollView(
+        child: EmptyState(
+          icon: Icons.search_off_rounded,
+          title: tr('search_no_results'),
+          hint: tr('try_different_words'),
+          actionLabel: tr('empty_clear_search'),
+          actionIcon: Icons.close_rounded,
+          onAction: () {
+            _controller.clear();
+            _onChanged('');
+          },
         ),
       ),
     );

@@ -270,15 +270,19 @@ TextTheme _qubaTextTheme(TextTheme base, Color ink, Color muted) {
   );
 }
 
-/// Smooth "fade-through" page transition: the incoming page fades in
-/// while rising a few pixels and settling from 97% scale; the outgoing
-/// page eases back slightly. Used on Android (iOS keeps the native
-/// swipe-back transition).
+/// Smooth "fade-through" page transition (~280ms, easeOutCubic): the
+/// incoming page fades in while rising a few pixels and settling from
+/// 98% scale. Used on Android (iOS keeps the native swipe-back
+/// transition). With the OS "remove animations" setting on, pages
+/// switch instantly.
 class QubaPageTransitionsBuilder extends PageTransitionsBuilder {
   const QubaPageTransitionsBuilder();
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 220);
+  Duration get transitionDuration => const Duration(milliseconds: 280);
+
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 220);
 
   @override
   Widget buildTransitions<T>(
@@ -288,22 +292,26 @@ class QubaPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) return child;
     final enter = CurvedAnimation(
       parent: animation,
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
-    // Lightweight on purpose: only the incoming page fades and slides
-    // a touch; the page underneath is left untouched so nothing extra
-    // is repainted during the transition.
+    // Lightweight on purpose: only the incoming page fades, slides and
+    // scales a touch (all compositor-only transforms); the page
+    // underneath is left untouched so nothing extra is repainted.
     return FadeTransition(
       opacity: enter,
       child: SlideTransition(
         position: Tween<Offset>(
-          begin: const Offset(0, 0.02),
+          begin: const Offset(0, 0.025),
           end: Offset.zero,
         ).animate(enter),
-        child: child,
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.98, end: 1).animate(enter),
+          child: child,
+        ),
       ),
     );
   }

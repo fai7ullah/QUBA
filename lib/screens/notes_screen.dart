@@ -4,6 +4,7 @@ import '../app_state.dart';
 import '../data.dart';
 import '../i18n.dart';
 import '../theme.dart';
+import '../feel.dart';
 import '../widgets.dart';
 import '../widgets/note_editor.dart';
 
@@ -32,11 +33,12 @@ class NotesScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       TitleRow(title: tr('notes')),
-                      const SizedBox(height: 40),
-                      Center(
-                        child: Text(
-                          tr('loading'),
-                          style: TextStyle(color: p.muted),
+                      const SizedBox(height: 24),
+                      Expanded(
+                        child: QubaSkeleton(
+                          count: 3,
+                          scrollable: true,
+                          label: tr('loading'),
                         ),
                       ),
                     ],
@@ -54,9 +56,18 @@ class NotesScreen extends StatelessWidget {
                     if (notes.isEmpty)
                       Expanded(
                         child: Center(
-                          child: Text(
-                            tr('no_notes'),
-                            style: TextStyle(fontSize: 15, color: p.muted),
+                          child: SingleChildScrollView(
+                            child: EmptyState(
+                              icon: Icons.edit_note_rounded,
+                              title: tr('empty_notes_title'),
+                              hint: tr('empty_notes_hint'),
+                              actionLabel: tr('empty_open_quran'),
+                              actionIcon: Icons.menu_book_rounded,
+                              onAction: () => onOpenReader(
+                                appState.lastReadSurah,
+                                appState.lastReadAyah,
+                              ),
+                            ),
                           ),
                         ),
                       )

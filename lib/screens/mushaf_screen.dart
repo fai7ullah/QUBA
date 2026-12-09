@@ -12,6 +12,7 @@ import '../juz_data.dart';
 import '../mushaf_data.dart';
 import '../reading_tracker.dart';
 import '../theme.dart';
+import '../feel.dart';
 import '../widgets.dart';
 
 /// Mushaf-page reader: the true Madani 604-page layout (or the IndoPak
@@ -1145,7 +1146,12 @@ class _MushafScreenState extends State<MushafScreen> {
                             textAlign: TextAlign.center,
                           ),
                         )
-                      : CircularProgressIndicator(color: p.emerald),
+                      : const QubaSkeleton(
+                          kind: SkeletonKind.verse,
+                          count: 4,
+                          scrollable: true,
+                          padding: EdgeInsets.all(16),
+                        ),
                 ),
         ),
       ),
@@ -1240,7 +1246,10 @@ class _MushafScreenState extends State<MushafScreen> {
               bookmarked
                   ? Icons.bookmark_rounded
                   : Icons.bookmark_border_rounded,
-              () => appState.toggleBookmark(first.$1, first.$2),
+              () {
+                qubaConfirmHaptic();
+                appState.toggleBookmark(first.$1, first.$2);
+              },
             ),
           ],
         ),
@@ -1297,6 +1306,7 @@ class _MushafPageState extends State<_MushafPage> {
   void _onLongPressAyah(int surah, int ayah) {
     if (!mounted) return;
     final was = appState.isBookmarked(surah, ayah);
+    qubaConfirmHaptic();
     appState.toggleBookmark(surah, ayah);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
