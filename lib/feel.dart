@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'i18n.dart';
+import 'quba_ornaments.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -415,27 +416,39 @@ class EmptyState extends StatelessWidget {
           children: [
             Semantics(
               excludeSemantics: true,
-              child: SizedBox(
-                width: artW,
-                height: artH,
-                child: CustomPaint(
-                  painter: EmptyArchPainter(
-                    gold: p.gold,
-                    glow: p.dark ? p.gold.withValues(alpha: 0.08) : p.glowA,
-                  ),
-                  child: icon == null
-                      ? null
-                      : Padding(
-                          padding: EdgeInsets.only(top: artH * 0.30),
-                          child: Align(
-                            alignment: Alignment.center,
-                            child: Icon(
-                              icon,
-                              size: artH * 0.24,
-                              color: p.gold.withValues(alpha: 0.9),
+              // A faint girih field behind the arch, fading out from its
+              // centre, ties empty states to the app's pattern language.
+              child: QubaPatternBackdrop(
+                clip: false,
+                fadeFrom: AlignmentDirectional.center,
+                radius: 0.62,
+                cell: compact ? 22 : 28,
+                bleed: EdgeInsets.symmetric(
+                  horizontal: artW * 0.55,
+                  vertical: artH * 0.12,
+                ),
+                child: SizedBox(
+                  width: artW,
+                  height: artH,
+                  child: CustomPaint(
+                    painter: EmptyArchPainter(
+                      gold: p.gold,
+                      glow: p.dark ? p.gold.withValues(alpha: 0.08) : p.glowA,
+                    ),
+                    child: icon == null
+                        ? null
+                        : Padding(
+                            padding: EdgeInsets.only(top: artH * 0.30),
+                            child: Align(
+                              alignment: Alignment.center,
+                              child: Icon(
+                                icon,
+                                size: artH * 0.24,
+                                color: p.gold.withValues(alpha: 0.9),
+                              ),
                             ),
                           ),
-                        ),
+                  ),
                 ),
               ),
             ),
