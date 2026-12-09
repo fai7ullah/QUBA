@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home-screen widgets, dark: deep emerald glass with gold. -->
+    <color name="quba_widget_bg_start">#FF0E2B21</color>
+    <color name="quba_widget_bg_end">#FF071E16</color>
+    <color name="quba_widget_stroke">#73C9A45C</color>
+    <color name="quba_widget_ink">#FFF6EDDA</color>
+    <color name="quba_widget_muted">#FFC9BEA4</color>
+    <color name="quba_widget_accent">#FFE6CB8E</color>
+    <color name="quba_widget_gold">#FFC9A45C</color>
+    <color name="quba_widget_divider">#40C9A45C</color>
+    <color name="quba_widget_hl_bg">#FF13573F</color>
+    <color name="quba_widget_hl_stroke">#FFC9A45C</color>
+    <color name="quba_widget_hl_text">#FFFFF8E8</color>
+    <color name="quba_widget_hl_time">#FFF0D592</color>
+</resources>

@@ -1,4 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#F8F0E5</color>
+
+    <!-- Home-screen widgets (light: cream glass, emerald + gold).
+         Night values live in values-night/colors.xml. -->
+    <color name="quba_widget_bg_start">#FFFFFDF9</color>
+    <color name="quba_widget_bg_end">#FFF3E7D3</color>
+    <color name="quba_widget_stroke">#B3C9A45C</color>
+    <color name="quba_widget_ink">#FF14201A</color>
+    <color name="quba_widget_muted">#FF6A6A5C</color>
+    <color name="quba_widget_accent">#FF075B43</color>
+    <color name="quba_widget_gold">#FF9C7A35</color>
+    <color name="quba_widget_divider">#59C9A45C</color>
+    <color name="quba_widget_hl_bg">#FF075B43</color>
+    <color name="quba_widget_hl_stroke">#FFC9A45C</color>
+    <color name="quba_widget_hl_text">#FFFFFDF5</color>
+    <color name="quba_widget_hl_time">#FFE6CB8E</color>
 </resources>

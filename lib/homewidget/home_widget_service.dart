@@ -25,12 +25,36 @@ class HomeWidgetService {
   /// qualified name means the plugin never has to guess the package.
   static const String qualifiedAndroidName = 'com.quba.app.QubaWidgetProvider';
 
+  /// Small (2x2: next prayer + time) and large (4x4: the day's six
+  /// times, next one highlighted) providers.
+  static const String qualifiedSmallAndroidName =
+      'com.quba.app.QubaWidgetSmallProvider';
+  static const String qualifiedLargeAndroidName =
+      'com.quba.app.QubaWidgetLargeProvider';
+
+  /// Every provider [update] refreshes.
+  static const List<String> allQualifiedAndroidNames = [
+    qualifiedSmallAndroidName,
+    qualifiedAndroidName,
+    qualifiedLargeAndroidName,
+  ];
+
   /// Keys the Kotlin provider reads from the widget SharedPreferences.
   /// Keep these in sync with QubaWidgetProvider.kt.
   static const String keyNextPrayerName = 'next_prayer_name';
   static const String keyNextPrayerTime = 'next_prayer_time';
   static const String keyCountdown = 'countdown';
   static const String keyHijri = 'hijri';
+
+  /// Header label ("Next prayer") shown by all three widgets.
+  static const String keyLabelNext = 'label_next';
+
+  /// Large widget keys (QubaWidgetLargeProvider.kt): six rows of
+  /// `prayer_name_<i>` / `prayer_time_<i>` (i = 0..5) and `next_index`,
+  /// the row to highlight (stored as a string).
+  static const String keyPrayerNamePrefix = 'prayer_name_';
+  static const String keyPrayerTimePrefix = 'prayer_time_';
+  static const String keyNextIndex = 'next_index';
 
   /// Whether the app pushes data to the widget (WidgetScreen toggle).
   /// Defaults to true: the widget works as soon as it is added, and
@@ -53,15 +77,34 @@ class HomeWidgetService {
     } catch (_) {}
   }
 
-  /// Compute the next prayer + Hijri date from [state] and push them
-  /// to the widget. Never throws: a platform failure just means the
-  /// widget keeps showing its previous data.
+  /// The day the large widget lists and which row to highlight at
+  /// [now]: today's six times with the next one highlighted, or — once
+  /// Isha has passed — tomorrow's times with Fajr (row 0) highlighted.
+  static ({List<PrayerEntry> day, int nextIndex}) largeRows(
+    DateTime now,
+    AppState state,
+  ) {
+    final today = PrayerService.dayList(now, state);
+    for (var i = 0; i < today.length; i++) {
+      if (today[i].time.isAfter(now)) return (day: today, nextIndex: i);
+    }
+    final tomorrow = PrayerService.dayList(
+      now.add(const Duration(days: 1)),
+      state,
+    );
+    return (day: tomorrow, nextIndex: 0);
+  }
+
+  /// Compute the next prayer, the day's times and the Hijri date from
+  /// [state] and push them to all three widgets. Never throws: a
+  /// platform failure just means the widgets keep their previous data.
   static Future<void> update(AppState state) async {
     try {
       if (!await enabled) return;
       final now = DateTime.now();
       final next = PrayerService.nextPrayer(now, state);
       final countdown = next.time.difference(now);
+      await HomeWidget.saveWidgetData<String>(keyLabelNext, tr('next_prayer'));
       await HomeWidget.saveWidgetData<String>(
         keyNextPrayerName,
         trPrayer(next.name),
@@ -78,7 +121,30 @@ class HomeWidgetService {
         keyHijri,
         PrayerService.hijriString(now),
       );
-      await HomeWidget.updateWidget(qualifiedAndroidName: qualifiedAndroidName);
+
+      final rows = largeRows(now, state);
+      for (var i = 0; i < rows.day.length; i++) {
+        await HomeWidget.saveWidgetData<String>(
+          '$keyPrayerNamePrefix$i',
+          trPrayer(rows.day[i].name),
+        );
+        await HomeWidget.saveWidgetData<String>(
+          '$keyPrayerTimePrefix$i',
+          PrayerService.formatTime(rows.day[i].time),
+        );
+      }
+      await HomeWidget.saveWidgetData<String>(
+        keyNextIndex,
+        '${rows.nextIndex}',
+      );
+
+      for (final name in allQualifiedAndroidNames) {
+        try {
+          await HomeWidget.updateWidget(qualifiedAndroidName: name);
+        } catch (_) {
+          // One provider failing must not stop the others refreshing.
+        }
+      }
     } catch (_) {
       // Widget updates are best-effort: never crash the app over them.
     }
