@@ -163,12 +163,16 @@ class NotificationService {
       // already decided, it just returns the stored decision).
       // The result is NOT trusted here — Settings re-queries the live
       // state with [permissionState] instead.
-      try {
-        await android.requestNotificationsPermission();
-      } catch (_) {}
+      // First run: the onboarding Adhan step asks instead, in context.
+      if (appState.onboardingDone) {
+        try {
+          await android.requestNotificationsPermission();
+        } catch (_) {}
+      }
       // Battery optimisation (ColorOS/MIUI etc. kill alarms of
       // optimised apps): ask once to exempt QUBA so the Adhan fires.
-      await _askBatteryExemptionOnce();
+      // (Not during first-run onboarding either: it is asked next launch.)
+      if (appState.onboardingDone) await _askBatteryExemptionOnce();
       // NOTE: exact alarms are NOT requested here — on Android 12+
       // that call opens the system settings page, which must only
       // happen when the user taps the button in Settings.

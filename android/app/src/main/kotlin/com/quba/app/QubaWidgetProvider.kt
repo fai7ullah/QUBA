@@ -8,8 +8,10 @@ import es.antonborri.home_widget.HomeWidgetLaunchIntent
 import es.antonborri.home_widget.HomeWidgetProvider
 
 /**
- * QUBA home-screen widget: next prayer name + time, the countdown to
- * it ("in 2 h 07 m") and the Hijri date.
+ * QUBA medium home-screen widget (4x2): a "Next prayer" header label,
+ * the next prayer name + time, the countdown to it ("in 2 h 07 m") and
+ * the Hijri date. See also QubaWidgetSmallProvider (2x2) and
+ * QubaWidgetLargeProvider (4x4).
  *
  * Data comes from Flutter via HomeWidgetService
  * (lib/homewidget/home_widget_service.dart), which writes the four
@@ -40,6 +42,7 @@ class QubaWidgetProvider : HomeWidgetProvider() {
         const val KEY_NEXT_PRAYER_TIME = "next_prayer_time"
         const val KEY_COUNTDOWN = "countdown"
         const val KEY_HIJRI = "hijri"
+        const val KEY_LABEL_NEXT = "label_next"
     }
 
     override fun onUpdate(
@@ -59,6 +62,10 @@ class QubaWidgetProvider : HomeWidgetProvider() {
                 // (widget added before first app launch). They are plain
                 // English on purpose: the provider has no access to the
                 // app's i18n dictionary.
+                setTextViewText(
+                    R.id.widget_label,
+                    widgetData.getString(KEY_LABEL_NEXT, null) ?: "Next prayer",
+                )
                 setTextViewText(
                     R.id.widget_next_prayer_name,
                     widgetData.getString(KEY_NEXT_PRAYER_NAME, null) ?: "QUBA",

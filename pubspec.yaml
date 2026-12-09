@@ -55,6 +55,7 @@ flutter:
     - assets/images/golden_arch_header.webp
     - assets/images/quba_background.jpg
     - assets/images/quba_background_dark.jpg
+    - assets/images/quba_logo_small.png
     - assets/images/quran_rehal.webp
     - assets/images/qibla_dial.webp
     - assets/images/qibla_kaaba.webp

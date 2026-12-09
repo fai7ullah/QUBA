@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QUBA small widget (2x2): next prayer name + time.
+     updatePeriodMillis is 30 minutes (1,800,000 ms) — the shortest
+     interval Android reliably honours for periodic widget updates; the
+     app also pushes fresh data whenever it runs (HomeWidgetService).
+     description / previewLayout / targetCell* are Android 12+ and are
+     ignored on older versions. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/quba_widget_small_desc"
+    android:initialLayout="@layout/quba_widget_small"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="90dp"
+    android:minResizeHeight="70dp"
+    android:previewLayout="@layout/quba_widget_small_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen" />

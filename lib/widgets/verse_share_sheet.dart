@@ -6,10 +6,10 @@ import 'package:share_plus/share_plus.dart';
 import '../app_state.dart';
 import '../data.dart';
 import '../i18n.dart';
-import '../share_card.dart';
+import 'verse_card.dart';
 import '../translation_data.dart';
 
-/// Share one verse as an image card (the existing [ShareCard]) or as
+/// Share one verse as a designed image card ([showVerseCardPreview]) or as
 /// plain text. Shared by the reader and the Home verse-of-the-day card.
 /// Arabic comes from [QuranRepository.arabicText] (active Mushaf style),
 /// the translation from the user's chosen translation (Pickthall when
@@ -38,18 +38,7 @@ void showVerseShareSheet(BuildContext context, int surah, int ayah) {
             title: Text(tr('share_as_image')),
             onTap: () {
               Navigator.of(ctx).pop();
-              unawaited(
-                ShareCard.share(
-                  arabic: arabic,
-                  body: shown ?? '',
-                  reference: ref,
-                  fallbackText: text,
-                  bodyRtl: TranslationRepository.instance.isRtl(
-                    appState.translationId,
-                  ),
-                  arabicFont: repo.arabicFontFamily,
-                ),
-              );
+              unawaited(showVerseCardPreview(context, surah, ayah));
             },
           ),
           ListTile(

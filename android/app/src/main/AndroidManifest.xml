@@ -112,15 +112,30 @@
             </intent-filter>
         </receiver>
 
-        <!-- Home-screen widget (phase 2): next prayer + countdown + Hijri.
-             Provider: com.quba.app.QubaWidgetProvider; data is pushed from
-             Dart via HomeWidgetService. -->
+        <!-- Home-screen widgets: small (2x2 next prayer + time), medium
+             (4x2 next prayer + countdown + Hijri) and large (4x4 today's
+             times, next highlighted). Data is pushed from Dart via
+             HomeWidgetService. -->
+        <receiver android:name=".QubaWidgetSmallProvider" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                       android:resource="@xml/quba_widget_small_info" />
+        </receiver>
         <receiver android:name=".QubaWidgetProvider" android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider"
                        android:resource="@xml/quba_widget_info" />
+        </receiver>
+        <receiver android:name=".QubaWidgetLargeProvider" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                       android:resource="@xml/quba_widget_large_info" />
         </receiver>
 
         <!-- Don't delete the meta-data below.

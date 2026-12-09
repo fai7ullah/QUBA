@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- QUBA home-screen widget info. updatePeriodMillis is 30 minutes
-     (1,800,000 ms) — the shortest interval Android reliably honours
-     for periodic widget updates; the app also pushes fresh data
-     whenever it runs (HomeWidgetService.update). -->
+<!-- QUBA medium widget (4x2): next prayer, countdown, Hijri date.
+     updatePeriodMillis is 30 minutes (1,800,000 ms) — the shortest
+     interval Android reliably honours for periodic widget updates; the
+     app also pushes fresh data whenever it runs (HomeWidgetService).
+     description / previewLayout / targetCell* are Android 12+ and are
+     ignored on older versions. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/quba_widget_medium_desc"
+    android:initialLayout="@layout/quba_widget"
     android:minWidth="250dp"
     android:minHeight="110dp"
-    android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/quba_widget"
+    android:minResizeWidth="180dp"
+    android:minResizeHeight="90dp"
+    android:previewLayout="@layout/quba_widget_preview"
     android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen" />

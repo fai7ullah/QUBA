@@ -130,7 +130,7 @@ class QubaApp extends StatelessWidget {
         ],
         home: appState.onboardingDone
             ? const Shell()
-            // First run: language → location → calculation → Athan.
+            // First run: language → location → Adhan voice + alerts.
             // completeOnboarding() notifies appState, so this rebuilds
             // into the Shell when the flow finishes (or is skipped).
             : OnboardingScreen(onDone: () {}),

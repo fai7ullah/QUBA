@@ -12,7 +12,6 @@ import '../juz_data.dart';
 import '../mushaf_data.dart';
 import '../quba_ornaments.dart';
 import '../reading_tracker.dart';
-import '../share_card.dart';
 import '../tafsir/tafsir_screen.dart';
 import '../theme.dart';
 import '../translation_data.dart';
@@ -20,6 +19,7 @@ import '../feel.dart';
 import '../widgets.dart';
 import '../testmode/test_mode.dart';
 import '../widgets/note_editor.dart';
+import '../widgets/verse_card.dart';
 import 'mushaf_screen.dart';
 import 'search_screen.dart';
 import 'test_mode_screen.dart';
@@ -246,7 +246,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
       _surahNumber,
       ayah.number,
     );
-    final text = '$arabic\n\n"${ayah.english}"\n— $ref';
+    final text = '$arabic\n\n"${shown ?? ayah.english}"\n— $ref';
     showModalBottomSheet<void>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -259,16 +259,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               onTap: () {
                 Navigator.of(ctx).pop();
                 unawaited(
-                  ShareCard.share(
-                    arabic: arabic,
-                    body: shown ?? '',
-                    reference: ref,
-                    fallbackText: text,
-                    bodyRtl: TranslationRepository.instance.isRtl(
-                      appState.translationId,
-                    ),
-                    arabicFont: repo.arabicFontFamily,
-                  ),
+                  showVerseCardPreview(context, _surahNumber, ayah.number),
                 );
               },
             ),
