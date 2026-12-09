@@ -21,6 +21,8 @@
     <!-- Adhan played by QUBA itself (AdhanService) at prayer time. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <!-- Full-screen Adhan screen over the lock screen (AdhanActivity). -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
 
     <application
         android:label="QUBA"
@@ -89,6 +91,26 @@
             android:name=".AdhanService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <!-- Full-screen Adhan screen (alarm-style, over the lock screen),
+             opened by the Adhan notification's full-screen intent. -->
+        <activity
+            android:name=".AdhanActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="com.quba.app.adhan"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:screenOrientation="portrait"
+            android:theme="@style/AdhanTheme" />
+        <!-- Optional next-prayer countdown notification: rolls to the next
+             prayer at each prayer time (see PrayerCountdown.kt). -->
+        <receiver android:exported="false" android:name=".PrayerCountdownReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Home-screen widget (phase 2): next prayer + countdown + Hijri.
              Provider: com.quba.app.QubaWidgetProvider; data is pushed from

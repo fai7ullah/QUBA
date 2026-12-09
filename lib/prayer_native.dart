@@ -118,18 +118,83 @@ class AdhanAlarmBridge {
       await _channel.invokeMethod('disable');
     } catch (_) {}
   }
+
+  /// Localised labels + the app theme for the native full-screen Adhan
+  /// screen and the notification's Stop / Snooze buttons (AdhanActivity).
+  /// Keys: stop, snooze, snoozed, heading, theme ('light'|'dark'|'system').
+  Future<void> setUi(Map<String, String> ui) async {
+    try {
+      await _channel.invokeMethod('setUi', {'ui': ui});
+    } catch (_) {}
+  }
+
+  /// Shows the live next-prayer countdown notification for [items] (it
+  /// rolls to the next item natively at each prayer time). Returns how
+  /// many items were kept, or -1 when the native side is unavailable.
+  Future<int> countdown(
+    List<CountdownItem> items, {
+    required String channelName,
+    required String channelDesc,
+  }) async {
+    try {
+      return await _channel.invokeMethod<int>('countdown', {
+            'items': [for (final i in items) i.toMap()],
+            'channelName': channelName,
+            'channelDesc': channelDesc,
+          }) ??
+          -1;
+    } catch (e) {
+      debugPrint('QUBA: countdown notification failed: $e');
+      return -1;
+    }
+  }
+
+  /// Removes the countdown notification and its roll alarm.
+  Future<void> countdownDisable() async {
+    try {
+      await _channel.invokeMethod('countdownDisable');
+    } catch (_) {}
+  }
 }
 
 class AdhanAlarmItem {
-  const AdhanAlarmItem(this.at, this.raw, this.title, this.body);
+  const AdhanAlarmItem(
+    this.at,
+    this.raw,
+    this.title,
+    this.body, {
+    this.prayer = '',
+    this.time = '',
+  });
   final DateTime at;
   final String raw;
   final String title;
   final String body;
 
+  /// Localised prayer name and time for the full-screen Adhan screen.
+  final String prayer;
+  final String time;
+
   Map<String, Object> toMap() => {
     'at': at.millisecondsSinceEpoch,
     'raw': raw,
+    'title': title,
+    'body': body,
+    'prayer': prayer,
+    'time': time,
+  };
+}
+
+/// One entry of the next-prayer countdown notification: shown from the
+/// previous prayer until [at], with ready-made (localised) texts.
+class CountdownItem {
+  const CountdownItem(this.at, this.title, this.body);
+  final DateTime at;
+  final String title;
+  final String body;
+
+  Map<String, Object> toMap() => {
+    'at': at.millisecondsSinceEpoch,
     'title': title,
     'body': body,
   };

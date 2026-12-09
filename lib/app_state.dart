@@ -205,6 +205,10 @@ class AppState extends ChangeNotifier {
   bool jumuahReminder = false;
   bool kahfReminder = false;
 
+  /// Live next-prayer countdown in the notification bar (a silent,
+  /// ongoing notification; Android only). Off by default.
+  bool prayerCountdownNotif = false;
+
   /// Qaza (missed prayers still owed): prayer name -> count. Keys are
   /// [qazaPrayers]. [qazaPrayersMadeUp] counts every Qaza prayer made up.
   Map<String, int> qaza = {};
@@ -382,6 +386,7 @@ class AppState extends ChangeNotifier {
         : 'vibrate';
     jumuahReminder = p.getBool('jumuah_reminder') ?? false;
     kahfReminder = p.getBool('kahf_reminder') ?? false;
+    prayerCountdownNotif = p.getBool('prayer_countdown_notif') ?? false;
     qaza = {};
     for (final e in p.getStringList('qaza_counts') ?? const <String>[]) {
       final i = e.indexOf(':');
@@ -499,6 +504,7 @@ class AppState extends ChangeNotifier {
     await p.setString('auto_silent_mode', autoSilentMode);
     await p.setBool('jumuah_reminder', jumuahReminder);
     await p.setBool('kahf_reminder', kahfReminder);
+    await p.setBool('prayer_countdown_notif', prayerCountdownNotif);
     await p.setStringList('qaza_counts', [
       for (final e in qaza.entries)
         if (e.value > 0) '${e.key}:${e.value}',

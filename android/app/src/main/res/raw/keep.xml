@@ -3,4 +3,4 @@
      by name from Dart (RawResourceAndroidNotificationSound), so the shrinker
      cannot see them and removed them from build-35. Keep them explicitly. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@raw/athan_adhan,@raw/athan_chime,@raw/athan_makkah,@raw/athan_madinah,@raw/athan_fajr" />
+    tools:keep="@raw/athan_adhan,@raw/athan_chime,@raw/athan_makkah,@raw/athan_madinah,@raw/athan_fajr,@drawable/quba_adhan_art" />

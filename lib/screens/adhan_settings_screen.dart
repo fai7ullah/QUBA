@@ -209,6 +209,29 @@ class _AdhanSettingsScreenState extends State<AdhanSettingsScreen>
                   ),
                 ),
                 const SizedBox(height: 20),
+                SectionLabel(tr('countdown_notif')),
+                const SizedBox(height: 8),
+                GlassCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _switchRow(
+                        p,
+                        icon: Icons.timer_outlined,
+                        title: tr('countdown_notif'),
+                        subtitle: null,
+                        value: appState.prayerCountdownNotif,
+                        onChanged: (v) =>
+                            _apply(() => appState.prayerCountdownNotif = v),
+                      ),
+                      const SizedBox(height: 8),
+                      _muted(p, tr('countdown_notif_desc')),
+                      const SizedBox(height: 6),
+                      _muted(p, tr('adhan_screen_note'), size: 12),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
                 SectionLabel(tr('pre_reminder')),
                 const SizedBox(height: 8),
                 GlassCard(
