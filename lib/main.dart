@@ -8,6 +8,8 @@ import 'homewidget/home_widget_service.dart';
 import 'i18n.dart';
 import 'mushaf_data.dart';
 import 'notifications.dart';
+import 'quba_fonts.dart';
+import 'quba_icons.dart';
 import 'tafsir/tafsir_screen.dart';
 import 'translation_data.dart';
 import 'wordbyword/wordbyword_screen.dart';
@@ -43,6 +45,7 @@ import 'widgets/global_player.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerQubaFontLicenses();
   await appState.load();
   await QuranRepository.instance.load();
   await MushafData.instance.load();
@@ -104,8 +107,8 @@ class QubaApp extends StatelessWidget {
           navigatorKey: navigatorKey,
           child: child ?? const SizedBox.shrink(),
         ),
-        theme: qubaLightTheme(),
-        darkTheme: qubaDarkTheme(),
+        theme: qubaLightTheme(rtlUi: appState.isRtl),
+        darkTheme: qubaDarkTheme(rtlUi: appState.isRtl),
         themeMode: appState.themeMode,
         locale: Locale(appState.lang),
         supportedLocales: const [
@@ -291,11 +294,11 @@ class _GoldenNavBar extends StatelessWidget {
   final ValueChanged<int> onTab;
 
   static const _items = [
-    (Icons.home_outlined, Icons.home_rounded, 'home'),
-    (Icons.menu_book_outlined, Icons.menu_book_rounded, 'quran'),
-    (Icons.auto_stories_outlined, Icons.auto_stories_rounded, 'hadith'),
-    (Icons.grid_view_outlined, Icons.grid_view_rounded, 'extras'),
-    (Icons.settings_outlined, Icons.settings_rounded, 'settings'),
+    (QubaGlyph.home, 'home'),
+    (QubaGlyph.quran, 'quran'),
+    (QubaGlyph.hadith, 'hadith'),
+    (QubaGlyph.extras, 'extras'),
+    (QubaGlyph.settings, 'settings'),
   ];
 
   @override
@@ -344,8 +347,8 @@ class _GoldenNavBar extends StatelessWidget {
                       for (var i = 0; i < _items.length; i++)
                         Expanded(
                           child: _NavItem(
-                            icon: i == tab ? _items[i].$2 : _items[i].$1,
-                            label: tr(_items[i].$3),
+                            glyph: _items[i].$1,
+                            label: tr(_items[i].$2),
                             active: i == tab,
                             onTap: () {
                               if (i != tab) qubaHaptic();
@@ -367,12 +370,12 @@ class _GoldenNavBar extends StatelessWidget {
 
 class _NavItem extends StatelessWidget {
   const _NavItem({
-    required this.icon,
+    required this.glyph,
     required this.label,
     required this.active,
     required this.onTap,
   });
-  final IconData icon;
+  final QubaGlyph glyph;
   final String label;
   final bool active;
   final VoidCallback onTap;
@@ -404,7 +407,18 @@ class _NavItem extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 22, color: color),
+                // Thin-line QUBA glyph: gold and a touch heavier when
+                // active, muted otherwise.
+                QubaIcon(
+                  glyph,
+                  size: 23,
+                  color: active
+                      ? (p.dark
+                            ? QubaColors.goldLight
+                            : QubaIcon.defaultColor(context))
+                      : p.muted,
+                  weight: active ? 1.2 : 1.0,
+                ),
                 const SizedBox(height: 2),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),

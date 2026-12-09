@@ -9,6 +9,8 @@ import '../i18n.dart';
 import '../notifications.dart';
 import '../reciters.dart';
 import '../sync/backup_service.dart';
+import '../quba_icons.dart';
+import '../quba_ornaments.dart';
 import '../theme.dart';
 import '../translation_data.dart';
 import '../widgets.dart';
@@ -79,16 +81,26 @@ class SettingsScreen extends StatelessWidget {
           QubaSpace.xxl,
         ),
         children: [
-          Text(
-            tr('settings'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 22,
-              height: 1.2,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-              color: p.ink,
+          QubaPatternBackdrop(
+            clip: false,
+            bleed: const EdgeInsets.fromLTRB(
+              QubaSpace.page,
+              QubaSpace.md,
+              QubaSpace.page,
+              QubaSpace.sm,
+            ),
+            child: Text(
+              tr('settings'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: QubaFonts.heading(context),
+                fontSize: QubaFonts.isSerif(context) ? 27 : 22,
+                height: 1.2,
+                fontWeight: FontWeight.w700,
+                letterSpacing: QubaFonts.isSerif(context) ? 0 : -0.2,
+                color: p.ink,
+              ),
             ),
           ),
           _section(context, tr('appearance')),
@@ -555,16 +567,16 @@ class SettingsScreen extends StatelessWidget {
             child: Column(
               children: [
                 for (final f in [
-                  (Icons.explore_rounded, tr('qibla'), 'qibla'),
-                  (Icons.calendar_month_rounded, tr('calendar'), 'calendar'),
-                  (Icons.flag_rounded, tr('khatma'), 'khatma'),
-                  (Icons.volunteer_activism_rounded, tr('duas'), 'duas'),
-                  (Icons.auto_awesome_rounded, tr('names99'), 'names'),
-                  (Icons.blur_circular_rounded, tr('tasbih'), 'tasbih'),
-                  (Icons.search_rounded, tr('search_quran'), 'search'),
+                  (QubaGlyph.qibla, tr('qibla'), 'qibla'),
+                  (QubaGlyph.calendar, tr('calendar'), 'calendar'),
+                  (QubaGlyph.khatma, tr('khatma'), 'khatma'),
+                  (QubaGlyph.duas, tr('duas'), 'duas'),
+                  (QubaGlyph.names, tr('names99'), 'names'),
+                  (QubaGlyph.tasbih, tr('tasbih'), 'tasbih'),
+                  (QubaGlyph.search, tr('search_quran'), 'search'),
                 ])
                   ListTile(
-                    leading: Icon(f.$1, color: p.accent),
+                    leading: QubaIcon(f.$1, size: 24, color: p.accent),
                     title: Text(f.$2),
                     trailing: Icon(Icons.chevron_right_rounded, color: p.muted),
                     onTap: () => onOpenFeature(f.$3),

@@ -10,6 +10,7 @@ import '../data.dart';
 import '../i18n.dart';
 import '../juz_data.dart';
 import '../mushaf_data.dart';
+import '../quba_ornaments.dart';
 import '../reading_tracker.dart';
 import '../share_card.dart';
 import '../tafsir/tafsir_screen.dart';
@@ -565,14 +566,30 @@ class _ReaderScreenState extends State<ReaderScreen> {
                             itemCount: surah.ayahCount + _basmalaOffset,
                             itemBuilder: (context, i) {
                               if (_basmalaOffset == 1 && i == 0) {
-                                return _basmalaHeader(context);
+                                return Column(
+                                  children: [
+                                    _surahHeader(context),
+                                    _basmalaHeader(context),
+                                  ],
+                                );
                               }
-                              return _verseCard(
+                              final card = _verseCard(
                                 context,
                                 surah.ayahs[i - _basmalaOffset],
                                 playingAyah,
                                 playing,
                               );
+                              // No Basmala item (Al-Fatihah, At-Tawbah):
+                              // the gold header sits above verse 1 in the
+                              // same list item, so indices stay unchanged.
+                              if (_basmalaOffset == 0 && i == 0) {
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [_surahHeader(context), card],
+                                );
+                              }
+                              return card;
                             },
                           ),
                         );
@@ -585,6 +602,20 @@ class _ReaderScreenState extends State<ReaderScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Gold-foil surah header at the top of the verse list. The Arabic
+  /// name comes straight from the Quran data (never typed by hand).
+  Widget _surahHeader(BuildContext context) {
+    final s = _surah;
+    final repo = QuranRepository.instance;
+    return GoldSurahHeader(
+      arabicName: repo.surahNameArabic(s.number),
+      arabicFontFamily: repo.arabicFontFamily,
+      title: '${s.number} · ${s.nameEnglish}',
+      subtitle:
+          "${tr('surah_meaning_${s.number}')} • ${s.ayahCount} ${tr('verses')}",
     );
   }
 
@@ -777,23 +808,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      Container(
-                        width: 32,
-                        height: 32,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: p.ink, width: 1.3),
-                        ),
-                        child: Text(
-                          '${ayah.number}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: p.ink,
-                          ),
-                        ),
-                      ),
+                      // Gold ornamental ayah-number rosette.
+                      AyahNumberRosette(number: ayah.number, size: 36),
                     ],
                   ),
                   const SizedBox(height: 6),

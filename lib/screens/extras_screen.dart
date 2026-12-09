@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../i18n.dart';
+import '../quba_icons.dart';
+import '../quba_ornaments.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -36,31 +38,13 @@ class ExtrasScreen extends StatelessWidget {
   /// One entry per row; every row renders identically.
   static const _rows = [
     // Everyday Tools
-    (Icons.explore_rounded, 'qibla', 'qibla_desc', Color(0xFF0B5F3B), 'qibla'),
+    (QubaGlyph.qibla, 'qibla', 'qibla_desc', Color(0xFF0B5F3B), 'qibla'),
+    (QubaGlyph.tasbih, 'tasbih', 'tasbih_desc', Color(0xFFC9A45C), 'tasbih'),
+    (QubaGlyph.duas, 'duas', 'duas_desc', Color(0xFFC9A45C), 'duas'),
+    (QubaGlyph.names, 'names99', 'names99_desc', Color(0xFFC9A45C), 'names'),
+    (QubaGlyph.khatma, 'khatma', 'khatma_desc', Color(0xFF064A32), 'khatma'),
     (
-      Icons.blur_circular_rounded,
-      'tasbih',
-      'tasbih_desc',
-      Color(0xFFC9A45C),
-      'tasbih',
-    ),
-    (
-      Icons.volunteer_activism_rounded,
-      'duas',
-      'duas_desc',
-      Color(0xFFC9A45C),
-      'duas',
-    ),
-    (
-      Icons.auto_awesome_rounded,
-      'names99',
-      'names99_desc',
-      Color(0xFFC9A45C),
-      'names',
-    ),
-    (Icons.flag_rounded, 'khatma', 'khatma_desc', Color(0xFF064A32), 'khatma'),
-    (
-      Icons.calendar_month_rounded,
+      QubaGlyph.calendar,
       'calendar',
       'calendar_desc',
       Color(0xFFC9A45C),
@@ -68,90 +52,54 @@ class ExtrasScreen extends StatelessWidget {
     ),
     // Daily life (2026-12-07): fasting tracker, Zakat, nearby mosques.
     (
-      Icons.restaurant_menu_rounded,
+      QubaGlyph.fasting,
       'fasting',
       'fasting_desc',
       Color(0xFF064A32),
       'fasting',
     ),
+    (QubaGlyph.zakat, 'zakat', 'zakat_desc', Color(0xFFC9A45C), 'zakat'),
     (
-      Icons.calculate_rounded,
-      'zakat',
-      'zakat_desc',
-      Color(0xFFC9A45C),
-      'zakat',
-    ),
-    (
-      Icons.near_me_rounded,
+      QubaGlyph.mosques,
       'mosques',
       'mosques_desc',
       Color(0xFF0B5F3B),
       'mosques',
     ),
+    (QubaGlyph.azkar, 'azkar', 'azkar_desc', Color(0xFF064A32), 'azkar'),
     (
-      Icons.wb_twilight_rounded,
-      'azkar',
-      'azkar_desc',
-      Color(0xFF064A32),
-      'azkar',
-    ),
-    (
-      Icons.emoji_events_rounded,
+      QubaGlyph.progress,
       'progress',
       'progress_desc',
       Color(0xFFC9A45C),
       'progress',
     ),
-    (
-      Icons.event_repeat_rounded,
-      'qaza',
-      'qaza_desc',
-      Color(0xFF064A32),
-      'qaza',
-    ),
+    (QubaGlyph.qaza, 'qaza', 'qaza_desc', Color(0xFF064A32), 'qaza'),
     // Study
-    (
-      Icons.library_books_rounded,
-      'hadith',
-      'hadith_desc',
-      Color(0xFF064A32),
-      'hadith',
-    ),
-    (
-      Icons.text_snippet_rounded,
-      'tafsir',
-      'tafsir_desc',
-      Color(0xFF0B5F3B),
-      'tafsir',
-    ),
+    (QubaGlyph.hadith, 'hadith', 'hadith_desc', Color(0xFF064A32), 'hadith'),
+    (QubaGlyph.tafsir, 'tafsir', 'tafsir_desc', Color(0xFF0B5F3B), 'tafsir'),
     // Word-by-word row hidden: no licensed word data (phase 2).
     // Restore when wordbyword.json ships:
     // (Icons.spellcheck_rounded, 'word_by_word', 'word_by_word_desc',
     //     Color(0xFF5D4037), 'wbw'),
     (
-      Icons.quiz_rounded,
+      QubaGlyph.testMode,
       'test_mode',
       'test_mode_desc',
       Color(0xFFC9A45C),
       'testmode',
     ),
-    (
-      Icons.psychology_rounded,
-      'hifz_mode',
-      'hifz_desc',
-      Color(0xFF064A32),
-      'hifz',
-    ),
+    (QubaGlyph.hifz, 'hifz_mode', 'hifz_desc', Color(0xFF064A32), 'hifz'),
     // More
     (
-      Icons.nightlight_round_rounded,
+      QubaGlyph.ramadan,
       'ramadan_mode',
       'ramadan_mode_desc',
       Color(0xFF064A32),
       'ramadan',
     ),
     (
-      Icons.widgets_rounded,
+      QubaGlyph.widget,
       'home_widget',
       'home_widget_desc',
       Color(0xFFC9A45C),
@@ -175,18 +123,28 @@ class ExtrasScreen extends StatelessWidget {
       primary: false,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       children: [
-        Text(
-          tr('extras'),
-          style: TextStyle(
-            fontSize: 27,
-            fontWeight: FontWeight.w800,
-            color: p.ink,
+        QubaPatternBackdrop(
+          clip: false,
+          bleed: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('extras'),
+                style: TextStyle(
+                  fontFamily: QubaFonts.heading(context),
+                  fontSize: QubaFonts.isSerif(context) ? 31 : 27,
+                  fontWeight: FontWeight.w700,
+                  color: p.ink,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                tr('extras_subtitle'),
+                style: TextStyle(fontSize: 14, color: p.muted),
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          tr('extras_subtitle'),
-          style: TextStyle(fontSize: 14, color: p.muted),
         ),
         for (final s in _sections) ...[
           const SizedBox(height: 22),
@@ -220,7 +178,7 @@ class ExtrasScreen extends StatelessWidget {
   /// gracefully instead of overflowing or going vertical.
   Widget _row(
     BuildContext context,
-    (IconData, String, String, Color, String) row,
+    (QubaGlyph, String, String, Color, String) row,
   ) {
     final p = QubaPalette.of(context);
     return Material(
@@ -232,7 +190,7 @@ class ExtrasScreen extends StatelessWidget {
           height: 72,
           child: Row(
             children: [
-              GoldMedallionIcon(icon: row.$1, size: 52, iconSize: 26),
+              GoldMedallionIcon(glyph: row.$1, size: 52, iconSize: 26),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

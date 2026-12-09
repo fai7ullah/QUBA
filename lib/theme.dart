@@ -42,6 +42,28 @@ class QubaColors {
   static const nightActiveText = Color(0xFFF0D592);
 }
 
+/// UI font families (bundled, OFL). Quran text keeps its own
+/// AmiriQuran / IndoPakQuran families and never uses these.
+class QubaFonts {
+  /// Latin UI body text (system sans).
+  static const sans = 'Roboto';
+
+  /// Elegant Latin serif for headings and display text.
+  static const serif = 'CormorantGaramond';
+
+  /// Pashto / Dari / Urdu / Arabic UI text.
+  static const naskh = 'NotoNaskhArabic';
+
+  /// The heading family for the current theme: Cormorant Garamond for
+  /// Latin interfaces, Noto Naskh Arabic for right-to-left interfaces.
+  static String? heading(BuildContext context) =>
+      Theme.of(context).textTheme.headlineSmall?.fontFamily;
+
+  /// True when headings use the Latin serif (it reads ~10% smaller
+  /// than the sans at the same size, so callers may bump the size).
+  static bool isSerif(BuildContext context) => heading(context) == serif;
+}
+
 /// Spacing scale (4 / 8 / 12 / 16 / 24 / 32). Use these instead of
 /// ad-hoc numbers so every screen breathes the same way.
 class QubaSpace {
@@ -209,7 +231,18 @@ class QubaPalette {
 
 /// Typography scale. Sizes are fixed steps so hierarchy reads the same
 /// on every screen; colors come from the theme.
-TextTheme _qubaTextTheme(TextTheme base, Color ink, Color muted) {
+TextTheme _qubaTextTheme(
+  TextTheme base,
+  Color ink,
+  Color muted, {
+  required String body,
+  required String heading,
+}) {
+  // RTL UI: the Naskh subset carries no Latin letters or digits, so
+  // Latin runs (names, numbers) fall through to the sans. LTR UI keeps
+  // the platform's own fallback (no Naskh: it would hijack Latin on
+  // platforms without Roboto).
+  final fallback = body == QubaFonts.naskh ? const [QubaFonts.sans] : null;
   TextStyle? s(
     TextStyle? t,
     double size,
@@ -217,15 +250,19 @@ TextTheme _qubaTextTheme(TextTheme base, Color ink, Color muted) {
     double? height,
     double? spacing,
     Color? color,
+    bool serif = false,
   }) => t?.copyWith(
-    fontSize: size,
+    fontFamily: serif ? heading : body,
+    fontFamilyFallback: fallback,
+    fontSize: serif && heading == QubaFonts.serif ? size * 1.08 : size,
     fontWeight: w,
     height: height,
-    letterSpacing: spacing,
+    letterSpacing: serif && heading == QubaFonts.serif ? 0 : spacing,
     color: color ?? ink,
   );
   return base.copyWith(
     displaySmall: s(
+      serif: true,
       base.displaySmall,
       34,
       FontWeight.w700,
@@ -233,6 +270,7 @@ TextTheme _qubaTextTheme(TextTheme base, Color ink, Color muted) {
       spacing: -0.5,
     ),
     headlineMedium: s(
+      serif: true,
       base.headlineMedium,
       28,
       FontWeight.w700,
@@ -240,13 +278,20 @@ TextTheme _qubaTextTheme(TextTheme base, Color ink, Color muted) {
       spacing: -0.3,
     ),
     headlineSmall: s(
+      serif: true,
       base.headlineSmall,
       24,
       FontWeight.w700,
       height: 1.2,
       spacing: -0.2,
     ),
-    titleLarge: s(base.titleLarge, 20, FontWeight.w700, height: 1.25),
+    titleLarge: s(
+      base.titleLarge,
+      20,
+      FontWeight.w700,
+      height: 1.25,
+      serif: true,
+    ),
     titleMedium: s(base.titleMedium, 16, FontWeight.w600, height: 1.3),
     titleSmall: s(base.titleSmall, 14, FontWeight.w600, height: 1.3),
     bodyLarge: s(base.bodyLarge, 16, FontWeight.w400, height: 1.45),
@@ -328,23 +373,28 @@ const _pageTransitions = PageTransitionsTheme(
   },
 );
 
-FilledButtonThemeData _filledButton(bool dark) => FilledButtonThemeData(
-  style: FilledButton.styleFrom(
-    backgroundColor: QubaColors.emerald,
-    foregroundColor: Colors.white,
-    elevation: 0,
-    minimumSize: const Size(64, 48),
-    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(QubaRadius.md),
-      side: BorderSide(
-        color: QubaColors.gold.withValues(alpha: dark ? 0.55 : 0.35),
-        width: 1,
+FilledButtonThemeData _filledButton(bool dark, String font) =>
+    FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: QubaColors.emerald,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        minimumSize: const Size(64, 48),
+        textStyle: TextStyle(
+          fontFamily: font,
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(QubaRadius.md),
+          side: BorderSide(
+            color: QubaColors.gold.withValues(alpha: dark ? 0.55 : 0.35),
+            width: 1,
+          ),
+        ),
       ),
-    ),
-  ),
-);
+    );
 
 ElevatedButtonThemeData _elevatedButton(bool dark) => ElevatedButtonThemeData(
   style: ElevatedButton.styleFrom(
@@ -377,10 +427,14 @@ OutlinedButtonThemeData _outlinedButton(bool dark) => OutlinedButtonThemeData(
   ),
 );
 
-TextButtonThemeData _textButton(bool dark) => TextButtonThemeData(
+TextButtonThemeData _textButton(bool dark, String font) => TextButtonThemeData(
   style: TextButton.styleFrom(
     foregroundColor: dark ? QubaColors.goldLight : QubaColors.emerald,
-    textStyle: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+    textStyle: TextStyle(
+      fontFamily: font,
+      fontSize: 14.5,
+      fontWeight: FontWeight.w700,
+    ),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(QubaRadius.sm),
     ),
@@ -412,7 +466,7 @@ SegmentedButtonThemeData _segmentedButton(bool dark) =>
       ),
     );
 
-ChipThemeData _chip(bool dark) => ChipThemeData(
+ChipThemeData _chip(bool dark, String font) => ChipThemeData(
   backgroundColor: dark ? const Color(0x1AFFFFFF) : const Color(0xB3FFFFFF),
   selectedColor: dark ? QubaColors.nightActive : QubaColors.mintActive,
   checkmarkColor: dark ? QubaColors.nightActiveText : QubaColors.mintActiveText,
@@ -423,17 +477,21 @@ ChipThemeData _chip(bool dark) => ChipThemeData(
   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
   labelStyle: TextStyle(
+    fontFamily: font,
     fontSize: 13.5,
     fontWeight: FontWeight.w600,
     color: dark ? QubaColors.nightText : QubaColors.inkText,
   ),
   secondaryLabelStyle: TextStyle(
+    fontFamily: font,
     color: dark ? QubaColors.nightActiveText : QubaColors.mintActiveText,
     fontWeight: FontWeight.w700,
   ),
 );
 
-ThemeData _qubaTheme(bool dark) {
+ThemeData _qubaTheme(bool dark, {bool rtlUi = false}) {
+  final bodyFont = rtlUi ? QubaFonts.naskh : QubaFonts.sans;
+  final headingFont = rtlUi ? QubaFonts.naskh : QubaFonts.serif;
   final ink = dark ? QubaColors.nightText : QubaColors.inkText;
   final muted = dark ? QubaColors.nightMuted : QubaColors.inkMuted;
   final surface = dark ? QubaColors.nightSecondary : QubaColors.creamSecondary;
@@ -456,7 +514,8 @@ ThemeData _qubaTheme(bool dark) {
       onPrimary: Colors.white,
     ),
     scaffoldBackgroundColor: dark ? QubaColors.nightBg : QubaColors.creamBg,
-    fontFamily: 'Roboto',
+    fontFamily: bodyFont,
+    fontFamilyFallback: rtlUi ? const [QubaFonts.sans] : null,
     splashFactory: InkSparkle.splashFactory,
     visualDensity: VisualDensity.standard,
   );
@@ -480,8 +539,8 @@ ThemeData _qubaTheme(bool dark) {
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
-        fontFamily: 'Roboto',
-        fontSize: 20,
+        fontFamily: headingFont,
+        fontSize: rtlUi ? 20 : 22,
         fontWeight: FontWeight.w700,
         color: ink,
       ),
@@ -493,6 +552,8 @@ ThemeData _qubaTheme(bool dark) {
       base.textTheme.apply(bodyColor: ink, displayColor: ink),
       ink,
       muted,
+      body: bodyFont,
+      heading: headingFont,
     ),
     listTileTheme: ListTileThemeData(
       iconColor: gold,
@@ -502,12 +563,12 @@ ThemeData _qubaTheme(bool dark) {
         borderRadius: BorderRadius.circular(QubaRadius.md),
       ),
     ),
-    filledButtonTheme: _filledButton(dark),
+    filledButtonTheme: _filledButton(dark, bodyFont),
     elevatedButtonTheme: _elevatedButton(dark),
     outlinedButtonTheme: _outlinedButton(dark),
-    textButtonTheme: _textButton(dark),
+    textButtonTheme: _textButton(dark, bodyFont),
     segmentedButtonTheme: _segmentedButton(dark),
-    chipTheme: _chip(dark),
+    chipTheme: _chip(dark, bodyFont),
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: QubaColors.gold,
       linearTrackColor: dark
@@ -542,7 +603,11 @@ ThemeData _qubaTheme(bool dark) {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: dark ? const Color(0xFF123A2D) : QubaColors.emerald,
-      contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
+      contentTextStyle: TextStyle(
+        fontFamily: bodyFont,
+        color: Colors.white,
+        fontSize: 14,
+      ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(QubaRadius.md),
         side: BorderSide(color: QubaColors.gold.withValues(alpha: 0.35)),
@@ -578,14 +643,22 @@ ThemeData _qubaTheme(bool dark) {
         color: dark ? const Color(0xFF123A2D) : QubaColors.inkText,
         borderRadius: BorderRadius.circular(10),
       ),
-      textStyle: const TextStyle(color: Colors.white, fontSize: 12.5),
+      textStyle: TextStyle(
+        fontFamily: bodyFont,
+        color: Colors.white,
+        fontSize: 12.5,
+      ),
     ),
   );
 }
 
-ThemeData qubaLightTheme() => _qubaTheme(false);
+/// [rtlUi]: Pashto/Dari/Urdu/Arabic interface — UI text (body and
+/// headings) uses Noto Naskh Arabic. Otherwise body text stays sans
+/// and headings use Cormorant Garamond.
+ThemeData qubaLightTheme({bool rtlUi = false}) =>
+    _qubaTheme(false, rtlUi: rtlUi);
 
-ThemeData qubaDarkTheme() => _qubaTheme(true);
+ThemeData qubaDarkTheme({bool rtlUi = false}) => _qubaTheme(true, rtlUi: rtlUi);
 
 /// A filled 8-point star (two overlapping squares), used for the gold
 /// divider ornament and the prayer medallions.
