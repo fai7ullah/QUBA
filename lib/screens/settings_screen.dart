@@ -74,6 +74,27 @@ class SettingsScreen extends StatelessWidget {
         // across the IndexedStack (2026-11-21: this list scrolled down
         // and would not scroll back up on the owner's phone).
         primary: false,
+        physics: const ClampingScrollPhysics(),
+        // vc32 (2026-12-11 phone video: Settings moved a little
+        // around Verse/Features/Backup, then stuck / snapped back).
+        // This is a small FINITE page (17 children), but the children
+        // are huge and wildly unequal (47px headings beside 600px+
+        // cards). With the default 250px cache the sliver disposed
+        // cards as they left the cache and ESTIMATED the total extent
+        // from the average height of whatever happened to be mounted
+        // (measured at 360x804: maxScrollExtent swung 3861..5178
+        // against a true 4129 while scrolling), and the async
+        // notification card could be recreated at its waiting height
+        // (exact-alarm + settings buttons shown) and shrink ~112px
+        // when the platform answer arrived, right at the cache
+        // boundary above Daily reading. A cache that covers the
+        // whole page keeps every child mounted and laid out, so the
+        // extent is always exact and nothing is ever recreated
+        // mid-scroll — the same guarantee SingleChildScrollView
+        // would give, while keeping ListView's per-child
+        // RepaintBoundary and offscreen paint culling (a plain
+        // Column would repaint every gold card each scroll frame).
+        cacheExtent: 20000,
         padding: const EdgeInsetsDirectional.fromSTEB(
           QubaSpace.page,
           QubaSpace.md,
@@ -684,14 +705,30 @@ class _NotificationStatusCard extends StatefulWidget {
 
 class _NotificationStatusCardState extends State<_NotificationStatusCard>
     with AutomaticKeepAliveClientMixin {
-  /// Kept alive inside the Settings ListView: without this the card
-  /// was disposed whenever it scrolled out of the cache extent, so
-  /// scrolling back re-queried the notification permissions over
-  /// platform channels, showed the loading spinners again and
-  /// changed height when the answer arrived (buttons appearing or
+  /// Kept alive inside the Settings ListView (belt and braces: the
+  /// list's cache now covers the whole page, see SettingsScreen).
+  /// Without either, the card was disposed whenever it scrolled out
+  /// of the cache extent, so scrolling back re-queried the
+  /// notification permissions over platform channels and changed
+  /// height when the answer arrived (buttons appearing or
   /// vanishing) — the list jumped under the finger.
   @override
   bool get wantKeepAlive => true;
+
+  /// Last permission state this process actually saw. A remount
+  /// (tab tree rebuilt, language/theme restart) starts from it via
+  /// [FutureBuilder.initialData] instead of the waiting defaults
+  /// (exact alarms assumed blocked = two extra buttons), so the
+  /// card never flips height while the platform re-answers. Only
+  /// the very first mount of the process can change height once,
+  /// before the user can have scrolled to it.
+  static NotificationPermissionState? _lastKnown;
+
+  Future<NotificationPermissionState> _query() =>
+      NotificationService.instance.permissionState().then((state) {
+        _lastKnown = state;
+        return state;
+      });
 
   late Future<NotificationPermissionState> _future;
 
@@ -703,13 +740,13 @@ class _NotificationStatusCardState extends State<_NotificationStatusCard>
   @override
   void initState() {
     super.initState();
-    _future = NotificationService.instance.permissionState();
+    _future = _query();
     _seenResult = NotificationService.instance.lastResult;
   }
 
   void _refresh() {
     setState(() {
-      _future = NotificationService.instance.permissionState();
+      _future = _query();
       _seenResult = NotificationService.instance.lastResult;
     });
   }
@@ -756,10 +793,11 @@ class _NotificationStatusCardState extends State<_NotificationStatusCard>
     final current = NotificationService.instance.lastResult;
     if (!identical(current, _seenResult)) {
       _seenResult = current;
-      _future = NotificationService.instance.permissionState();
+      _future = _query();
     }
     return FutureBuilder<NotificationPermissionState>(
       future: _future,
+      initialData: _lastKnown,
       builder: (context, snap) {
         final state = snap.data;
         final notifOk = state?.notificationsEnabled ?? true;

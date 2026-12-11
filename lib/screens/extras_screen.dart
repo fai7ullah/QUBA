@@ -51,7 +51,13 @@ class ExtrasScreen extends StatelessWidget {
       'calendar',
     ),
     // Islamic events countdown (2026-12-11).
-    (QubaGlyph.moon, 'events_title', 'events_desc', Color(0xFFC9A45C), 'events'),
+    (
+      QubaGlyph.moon,
+      'events_title',
+      'events_desc',
+      Color(0xFFC9A45C),
+      'events',
+    ),
     // Daily life (2026-12-07): fasting tracker, Zakat, nearby mosques.
     (
       QubaGlyph.fasting,
@@ -123,6 +129,12 @@ class ExtrasScreen extends StatelessWidget {
       // NOT primary: see home_screen.dart — each tab owns its scroll
       // state instead of sharing the route's PrimaryScrollController.
       primary: false,
+      // Same finite-page guard as Settings (vc32): a handful of
+      // unequal children (one 13-row card beside 2-row ones) made
+      // the sliver estimate maxScrollExtent at 2150 against a true
+      // 952 at 360x804. Caching the whole static page keeps the
+      // extent exact and nothing is disposed mid-scroll.
+      cacheExtent: 20000,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       children: [
         QubaPatternBackdrop(
