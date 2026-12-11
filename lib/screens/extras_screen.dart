@@ -50,6 +50,8 @@ class ExtrasScreen extends StatelessWidget {
       Color(0xFFC9A45C),
       'calendar',
     ),
+    // Islamic events countdown (2026-12-11).
+    (QubaGlyph.moon, 'events_title', 'events_desc', Color(0xFFC9A45C), 'events'),
     // Daily life (2026-12-07): fasting tracker, Zakat, nearby mosques.
     (
       QubaGlyph.fasting,
@@ -109,9 +111,9 @@ class ExtrasScreen extends StatelessWidget {
 
   /// Row index ranges per section (into [_rows]).
   static const _sections = [
-    ('extras_everyday', 0, 12),
-    ('extras_study', 12, 16),
-    ('extras_more', 16, 18),
+    ('extras_everyday', 0, 13),
+    ('extras_study', 13, 17),
+    ('extras_more', 17, 19),
   ];
 
   @override

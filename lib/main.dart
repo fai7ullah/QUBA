@@ -17,6 +17,7 @@ import 'screens/adhan_settings_screen.dart';
 import 'screens/azkar_screen.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/duas_screen.dart';
+import 'screens/events_screen.dart';
 import 'screens/fasting_screen.dart';
 import 'screens/extras_screen.dart';
 import 'screens/home_screen.dart';
@@ -191,6 +192,8 @@ class _ShellState extends State<Shell> {
         return const QiblaScreen();
       case 'calendar':
         return const CalendarScreen();
+      case 'events':
+        return const EventsScreen();
       case 'khatma':
         return KhatmaScreen(onOpenReader: _openReader);
       case 'duas':

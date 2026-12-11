@@ -7,6 +7,8 @@ import '../app_state.dart';
 import '../data.dart';
 import '../hadith/hadith_repo.dart';
 import '../i18n.dart';
+import '../islamic_events.dart';
+import '../prayer_calc.dart';
 import '../prayer_service.dart';
 import '../quba_icons.dart';
 import '../quba_ornaments.dart';
@@ -16,6 +18,7 @@ import '../translation_data.dart';
 import '../verse_of_day.dart';
 import '../widgets.dart';
 import '../widgets/verse_share_sheet.dart';
+import 'events_screen.dart';
 
 /// Home — QUBA header, Next Prayer card, gold divider, prayer
 /// schedule, Continue Reading. Feature chips and the daily card follow
@@ -109,6 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _continueReadingCard(context),
           _dailyGoalCard(context),
           _verseOfDayCard(context, now),
+          _eventsCard(context, now),
           _shortcuts(context),
           _hadithCategories(context),
         ];
@@ -837,6 +841,90 @@ class _HomeScreenState extends State<HomeScreen> {
   /// [VerseOfDay]). Arabic in the active Mushaf style, translation in
   /// the chosen translation. Tap opens it in the reader; the share
   /// button offers the image card or plain text.
+  /// Next Islamic event, cached per calendar day + Hijri correction
+  /// (Home rebuilds every second for the prayer countdown).
+  IslamicEvent? _nextEvent;
+  String? _nextEventStamp;
+
+  IslamicEvent? _nextEventFor(DateTime now) {
+    final stamp =
+        '${now.year}-${now.month}-${now.day}/${HijriDate.dayOffset}';
+    if (stamp != _nextEventStamp) {
+      _nextEventStamp = stamp;
+      _nextEvent = nextIslamicEvent(now);
+    }
+    return _nextEvent;
+  }
+
+  /// Islamic events countdown: the next notable day with days left,
+  /// its Hijri + Gregorian date; tap opens the full upcoming list.
+  Widget _eventsCard(BuildContext context, DateTime now) {
+    final event = _nextEventFor(now);
+    if (event == null) return const SizedBox.shrink();
+    final p = QubaPalette.of(context);
+    void open() => widget.onOpenFeature('events');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionHeader(
+          context,
+          tr('events_title'),
+          action: tr('events_view_all'),
+          onAction: open,
+        ),
+        const SizedBox(height: QubaSpace.md),
+        GlassCard(
+          key: const ValueKey('home-events'),
+          radius: QubaRadius.lg,
+          padding: const EdgeInsets.all(QubaSpace.lg),
+          onTap: open,
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: p.activeFill,
+                  border: Border.all(color: p.gold.withValues(alpha: 0.45)),
+                ),
+                child: QubaIcon(QubaGlyph.moon, size: 22, color: p.gold),
+              ),
+              const SizedBox(width: QubaSpace.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${tr(event.key)} · ${eventCountdownText(event.daysLeft)}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: p.ink,
+                      ),
+                    ),
+                    const SizedBox(height: QubaSpace.xs),
+                    Text(
+                      '${event.hijri.localizedString()} · '
+                      '${eventGregorianText(event.date)}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12.5, color: p.muted),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: p.muted),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _verseOfDayCard(BuildContext context, DateTime now) {
     final p = QubaPalette.of(context);
     final repo = QuranRepository.instance;

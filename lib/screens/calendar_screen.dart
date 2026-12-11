@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../i18n.dart';
+import '../islamic_events.dart';
 import '../prayer_calc.dart';
 import '../prayer_service.dart';
 import '../theme.dart';
@@ -23,18 +24,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
   static const List<int> _weekdays = [6, 7, 1, 2, 3, 4, 5];
 
   /// Notable days, keyed "month-day"; values are i18n keys.
-  static const Map<String, String> _notableDays = {
-    '1-1': 'notable_new_year',
-    '1-10': 'notable_ashura',
-    '3-12': 'notable_mawlid',
-    '7-27': 'notable_miraj',
-    '8-15': 'notable_baraah',
-    '9-1': 'notable_ramadan_begins',
-    '9-27': 'notable_qadr',
-    '10-1': 'notable_eid_fitr',
-    '12-9': 'notable_arafah',
-    '12-10': 'notable_eid_adha',
-  };
+  /// Shared with the events countdown (lib/islamic_events.dart).
+  static const Map<String, String> _notableDays = notableHijriDays;
 
   late HijriDate _todayHijri;
   late int _year;

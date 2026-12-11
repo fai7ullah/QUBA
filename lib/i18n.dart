@@ -1,5 +1,6 @@
 import 'app_state.dart'; // for the global appState singleton
 import 'i18n_adhan_screen.dart';
+import 'i18n_events.dart';
 import 'i18n_extra.dart';
 import 'i18n_feel.dart';
 import 'i18n_prayer_extras.dart';
@@ -7837,6 +7838,7 @@ class QubaStrings {
     ...feelStrings,
     ...adhanScreenStrings,
     ...shareOnboardingStrings,
+    ...eventsStrings,
   };
 
   /// The full dictionary (test-visible; also used by tools that audit coverage).
