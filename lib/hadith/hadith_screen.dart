@@ -7,13 +7,17 @@ import '../i18n.dart';
 import '../theme.dart';
 import '../feel.dart';
 import '../widgets.dart';
+import '../widgets/tab_back.dart';
 import 'hadith_repo.dart';
 
 /// Translated Hadith from HadeethEnc: category-first browsing,
 /// search, clean paging, and a detail view with Arabic text plus
 /// the selected HadeethEnc translation unchanged.
 class HadithScreen extends StatefulWidget {
-  const HadithScreen({super.key});
+  const HadithScreen({super.key, this.backController});
+
+  /// Shell back hook (tab only): back with a search open clears it.
+  final TabBackController? backController;
 
   @override
   State<HadithScreen> createState() => _HadithScreenState();
@@ -31,11 +35,36 @@ class _HadithScreenState extends State<HadithScreen> {
   @override
   void initState() {
     super.initState();
+    widget.backController?.handler = _handleBack;
     _load();
   }
 
   @override
+  void didUpdateWidget(HadithScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.backController != widget.backController) {
+      oldWidget.backController?.handler = null;
+      widget.backController?.handler = _handleBack;
+    }
+  }
+
+  /// Search results showing -> clear the search; otherwise not handled.
+  bool _handleBack() {
+    if (_searchController.text.isEmpty && _results == null) return false;
+    _debounce?.cancel();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _searchController.clear();
+      _results = null;
+    });
+    return true;
+  }
+
+  @override
   void dispose() {
+    if (widget.backController?.handler == _handleBack) {
+      widget.backController?.handler = null;
+    }
     _debounce?.cancel();
     _searchController.dispose();
     super.dispose();

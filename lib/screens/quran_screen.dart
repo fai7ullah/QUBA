@@ -11,6 +11,7 @@ import '../quba_ornaments.dart';
 import '../theme.dart';
 import '../feel.dart';
 import '../widgets.dart';
+import '../widgets/tab_back.dart';
 import 'notes_screen.dart';
 
 /// Quran tab, redesigned to the reference layout: title + bookmark /
@@ -29,6 +30,7 @@ class QuranScreen extends StatefulWidget {
     required this.onOpenReader,
     required this.onOpenJuz,
     required this.onOpenSettings,
+    this.backController,
   });
   final void Function(int surah) onOpenSurah;
   final VoidCallback onOpenSearch;
@@ -36,12 +38,45 @@ class QuranScreen extends StatefulWidget {
   final void Function(int juz) onOpenJuz;
   final VoidCallback onOpenSettings;
 
+  /// Shell back hook: back on the Juz list returns to the Surah list.
+  final TabBackController? backController;
+
   @override
   State<QuranScreen> createState() => _QuranScreenState();
 }
 
 class _QuranScreenState extends State<QuranScreen> {
   bool _showJuz = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.backController?.handler = _handleBack;
+  }
+
+  @override
+  void didUpdateWidget(QuranScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.backController != widget.backController) {
+      oldWidget.backController?.handler = null;
+      widget.backController?.handler = _handleBack;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (widget.backController?.handler == _handleBack) {
+      widget.backController?.handler = null;
+    }
+    super.dispose();
+  }
+
+  /// Juz list -> back to the Surah list; otherwise not handled.
+  bool _handleBack() {
+    if (!_showJuz) return false;
+    setState(() => _showJuz = false);
+    return true;
+  }
 
   /// Last-read place first, then one chip per bookmarked surah (its
   /// first bookmarked verse). Always at least Al-Faatiha Ayat 1: the

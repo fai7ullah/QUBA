@@ -43,6 +43,7 @@ import 'screens/zakat_screen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'widgets/global_player.dart';
+import 'widgets/tab_back.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -149,6 +150,22 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _tab = 0;
+
+  /// Per-tab back handlers (index = tab). Tabs that show an in-place
+  /// sub-view close it on back before the Shell acts.
+  final List<TabBackController> _tabBack = List.generate(
+    5,
+    (_) => TabBackController(),
+  );
+
+  /// Android back on the Shell route (pushed pages pop on their own,
+  /// above this route): first the visible tab's own sub-view, then a
+  /// non-Home tab returns to Home; only Home's root lets the app exit.
+  void _onBack(bool didPop, Object? result) {
+    if (didPop) return;
+    if (_tabBack[_tab].handleBack()) return;
+    if (_tab != 0) setState(() => _tab = 0);
+  }
 
   void _openReader(int surah, int ayah) {
     Navigator.of(context).push(
@@ -260,8 +277,9 @@ class _ShellState extends State<Shell> {
         onOpenReader: _openReader,
         onOpenJuz: _openMushaf,
         onOpenSettings: () => setState(() => _tab = 4),
+        backController: _tabBack[1],
       ),
-      const HadithScreen(),
+      HadithScreen(backController: _tabBack[2]),
       ExtrasScreen(onOpenFeature: _openFeatureKey),
       SettingsScreen(onOpenFeature: _openFeatureKey),
     ];
@@ -269,18 +287,25 @@ class _ShellState extends State<Shell> {
     // glass nav bar sits on the same gradient as the page (no seam).
     // No AppBar anywhere; tab content sits in a top SafeArea so no page
     // touches the phone's notification bar.
-    return QubaBackground(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        extendBody: false,
-        body: SafeArea(
-          top: true,
-          bottom: false,
-          child: IndexedStack(index: _tab, children: pages),
-        ),
-        bottomNavigationBar: _GoldenNavBar(
-          tab: _tab,
-          onTab: (t) => setState(() => _tab = t),
+    return PopScope(
+      // Exit only from Home's root; elsewhere back is handled in-app
+      // (see _onBack). Keeping canPop false off Home also tells Android
+      // (predictive back, Android 13+/16) that Flutter handles back.
+      canPop: _tab == 0,
+      onPopInvokedWithResult: _onBack,
+      child: QubaBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          extendBody: false,
+          body: SafeArea(
+            top: true,
+            bottom: false,
+            child: IndexedStack(index: _tab, children: pages),
+          ),
+          bottomNavigationBar: _GoldenNavBar(
+            tab: _tab,
+            onTab: (t) => setState(() => _tab = t),
+          ),
         ),
       ),
     );

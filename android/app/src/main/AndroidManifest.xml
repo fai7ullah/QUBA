@@ -24,10 +24,16 @@
     <!-- Full-screen Adhan screen over the lock screen (AdhanActivity). -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
 
+    <!-- enableOnBackInvokedCallback: Android 13+ back (incl. predictive
+         back and OPPO ColorOS gestures) goes through OnBackInvokedCallback,
+         which Flutter's embedding registers whenever the framework can
+         handle back (a page to pop, or the Shell's PopScope off Home).
+         Same behaviour as targetSdk 36's default, now on every 13+ device. -->
     <application
         android:label="QUBA"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="true">
         <activity
             android:name=".MainActivity"
             android:exported="true"
