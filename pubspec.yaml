@@ -1,7 +1,7 @@
 name: quba
 description: "QUBA — Quran, prayer times and Athan. Offline-first Islamic companion."
 publish_to: 'none'
-version: 1.3.0+29
+version: 1.3.1+30
 
 environment:
   sdk: ^3.13.7
@@ -86,12 +86,12 @@ flutter:
         - asset: assets/fonts/NotoNaskhArabic-Bold.ttf
           weight: 700
 
-# Launcher icon: Umar's official QUBA logo (assets/images/quba_logo.png).
+# Launcher icon: the Q + crescent-moon mark (2026-12-11).
 # Regenerate with: dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: true
   ios: true
   image_path: "assets/images/quba_logo_icon.png"
   min_sdk_android: 21
-  adaptive_icon_background: "#F8F0E5"
-  adaptive_icon_foreground: "assets/images/quba_logo_icon.png"
+  adaptive_icon_background: "#075B43"
+  adaptive_icon_foreground: "assets/images/quba_logo_foreground.png"

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#F8F0E5</color>
+    <color name="ic_launcher_background">#075B43</color>
 
     <!-- Home-screen widgets (light: cream glass, emerald + gold).
          Night values live in values-night/colors.xml. -->

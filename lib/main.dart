@@ -270,6 +270,9 @@ class _ShellState extends State<Shell> {
         onOpenReader: _openReader,
         onOpenFeature: _openFeatureKey,
         onOpenPrayer: _openPrayer,
+        // Pause Home's 1s clock ticker while another tab is visible:
+        // rebuilding Home behind Settings made its scrolling stutter.
+        isActive: _tab == 0,
       ),
       QuranScreen(
         onOpenSurah: (s) => _openReader(s, 1),

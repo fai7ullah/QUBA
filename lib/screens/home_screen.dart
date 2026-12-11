@@ -30,6 +30,7 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenReader,
     required this.onOpenFeature,
     required this.onOpenPrayer,
+    this.isActive = true,
   });
   final void Function(int tab) onGoTab;
   final void Function(int surah, int ayah) onOpenReader;
@@ -39,6 +40,11 @@ class HomeScreen extends StatefulWidget {
   /// Prayer Times "View All" both lead there; Prayer has no tab in
   /// the four-tab bar).
   final VoidCallback onOpenPrayer;
+
+  /// Whether Home is the visible tab. The one-second clock ticker only
+  /// runs while it is: rebuilding this subtree behind another tab made
+  /// scrolling there stutter (Settings lag, 2026-12-11).
+  final bool isActive;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -51,12 +57,28 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
+    _syncTicker();
     // After a real achievement (7-day streak) ask once, politely, for a
     // rating — a few seconds after launch, never over the first frame.
     _ratingTimer = Timer(const Duration(seconds: 4), _maybeAskRating);
+  }
+
+  @override
+  void didUpdateWidget(HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive != oldWidget.isActive) _syncTicker();
+  }
+
+  /// Start the clock ticker only while Home is the visible tab.
+  void _syncTicker() {
+    if (widget.isActive) {
+      _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      _ticker?.cancel();
+      _ticker = null;
+    }
   }
 
   Future<void> _maybeAskRating() async {
