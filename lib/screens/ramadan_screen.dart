@@ -36,7 +36,11 @@ class _RamadanScreenState extends State<RamadanScreen> {
   void initState() {
     super.initState();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      // Not while another screen (Fasting) is pushed over this one:
+      // rebuilding a covered page every second hitches the visible one.
+      if (!mounted) return;
+      if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      setState(() {});
     });
     _loadGoals();
   }

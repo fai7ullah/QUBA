@@ -68,6 +68,27 @@ class _ReaderScreenState extends State<ReaderScreen> {
   final DwellTracker _dwell = DwellTracker(ReadingTracker.readerDwell);
   Timer? _dwellTimer;
 
+  /// Debounced last-read save. Scroll positions fire continuously;
+  /// calling appState.setLastRead for every verse crossed notified
+  /// the whole app (root MaterialApp + all five tabs rebuilt) and
+  /// rewrote every preference mid-scroll. The position is now saved
+  /// once scrolling settles, and flushed on the way out.
+  Timer? _lastReadTimer;
+  (int, int)? _pendingLastRead;
+
+  void _noteLastRead(int surah, int ayah) {
+    if (_pendingLastRead == (surah, ayah)) return;
+    _pendingLastRead = (surah, ayah);
+    _lastReadTimer?.cancel();
+    _lastReadTimer = Timer(const Duration(milliseconds: 600), _flushLastRead);
+  }
+
+  void _flushLastRead() {
+    final pending = _pendingLastRead;
+    _pendingLastRead = null;
+    if (pending != null) appState.setLastRead(pending.$1, pending.$2);
+  }
+
   /// First fully-visible verse, for "start Hifz from here".
   int _firstVisibleAyah = 1;
 
@@ -103,6 +124,13 @@ class _ReaderScreenState extends State<ReaderScreen> {
   void dispose() {
     _positionsListener.itemPositions.removeListener(_trackVisible);
     _dwellTimer?.cancel();
+    _lastReadTimer?.cancel();
+    // Flush after unmount: setLastRead notifies appState listeners.
+    final pending = _pendingLastRead;
+    _pendingLastRead = null;
+    if (pending != null) {
+      Future.microtask(() => appState.setLastRead(pending.$1, pending.$2));
+    }
     super.dispose();
   }
 
@@ -131,7 +159,7 @@ class _ReaderScreenState extends State<ReaderScreen> {
               p.index - _basmalaOffset + 1 <= count)
             (_surahNumber, p.index - _basmalaOffset + 1),
     ]);
-    appState.setLastRead(_surahNumber, ayah);
+    _noteLastRead(_surahNumber, ayah);
     final j = juzOf(_surahNumber, ayah);
     if (j != _visibleJuz) setState(() => _visibleJuz = j);
   }
@@ -142,6 +170,8 @@ class _ReaderScreenState extends State<ReaderScreen> {
     // showing (and controlling) whatever is actually playing until
     // the user plays a verse here or closes the player.
     _dwell.clear();
+    _lastReadTimer?.cancel();
+    _pendingLastRead = null;
     setState(() {
       _surahNumber = surah;
       _visibleJuz = juzOf(surah, ayah);

@@ -210,8 +210,9 @@ class _QubaEntranceState extends State<QubaEntrance>
 /// The QUBA frosted-glass surface, used for every card in the app.
 ///
 /// Layers: real backdrop blur (σ≈18, shared via [BackdropGroup]),
-/// a translucent gradient fill, a hairline border (white in light
-/// mode, gold @25% in dark mode), a top-edge specular highlight and a
+/// a translucent gradient fill, the subtle shiny gold foil border
+/// ([QubaGoldBorder]; an explicit borderColor keeps its solid line),
+/// a top-edge specular highlight and a
 /// soft ambient shadow. Tappable cards get a ripple, press-scale and a
 /// light haptic. Pass `blur: 0` for dense list rows.
 class GlassCard extends StatelessWidget {
@@ -257,7 +258,12 @@ class GlassCard extends StatelessWidget {
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           borderRadius: r,
-          border: Border.all(color: borderColor ?? p.glassBorder, width: 1),
+          // Default edge is the shiny gold foil painted below; an
+          // explicit [borderColor] (a selected state) keeps its exact
+          // solid 1px line so the selection still reads clearly.
+          border: borderColor == null
+              ? null
+              : Border.all(color: borderColor!, width: 1),
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -295,6 +301,9 @@ class GlassCard extends StatelessWidget {
     // made scrolling and page changes lag on mid-range phones, so the
     // glass look now comes from the translucent fill alone. [blur] is
     // kept for API compatibility and ignored.
+    if (borderColor == null) {
+      surface = QubaGoldBorder(radius: radius, child: surface);
+    }
     final clipped = ClipRRect(borderRadius: r, child: surface);
     return QubaPressable(
       onTap: onTap,
@@ -566,62 +575,64 @@ class GlassSegmentedControl<T> extends StatelessWidget {
     final safeIndex = selectedIndex < 0 ? 0 : selectedIndex;
     return Opacity(
       opacity: enabled ? 1 : 0.45,
-      child: Container(
-        height: 46,
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          color: p.dark
-              ? Colors.white.withValues(alpha: 0.05)
-              : Colors.white.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(23),
-          border: Border.all(color: p.cardBorder, width: 1),
-        ),
-        child: Row(
-          children: [
-            for (var i = 0; i < segments.length; i++)
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: i == safeIndex,
-                  enabled: enabled,
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: enabled
-                          ? () {
-                              if (i != safeIndex) {
-                                HapticFeedback.selectionClick();
+      child: QubaGoldBorder(
+        radius: 23,
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: p.dark
+                ? Colors.white.withValues(alpha: 0.05)
+                : Colors.white.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(23),
+          ),
+          child: Row(
+            children: [
+              for (var i = 0; i < segments.length; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: i == safeIndex,
+                    enabled: enabled,
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: enabled
+                            ? () {
+                                if (i != safeIndex) {
+                                  HapticFeedback.selectionClick();
+                                }
+                                onChanged!(segments[i].value);
                               }
-                              onChanged!(segments[i].value);
-                            }
-                          : null,
-                      child: Container(
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: i == safeIndex
-                              ? p.activeFill
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(20),
-                          border: i == safeIndex
-                              ? Border.all(
-                                  color: p.gold.withValues(alpha: 0.65),
-                                )
-                              : null,
-                        ),
-                        child: Center(
-                          child: _segmentContent(
-                            segments[i],
-                            active: i == safeIndex,
-                            p: p,
+                            : null,
+                        child: Container(
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: i == safeIndex
+                                ? p.activeFill
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(20),
+                            border: i == safeIndex
+                                ? Border.all(
+                                    color: p.gold.withValues(alpha: 0.65),
+                                  )
+                                : null,
+                          ),
+                          child: Center(
+                            child: _segmentContent(
+                              segments[i],
+                              active: i == safeIndex,
+                              p: p,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

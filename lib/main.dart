@@ -303,7 +303,13 @@ class _ShellState extends State<Shell> {
           body: SafeArea(
             top: true,
             bottom: false,
-            child: IndexedStack(index: _tab, children: pages),
+            child: IndexedStack(
+              index: _tab,
+              children: [
+                for (var i = 0; i < pages.length; i++)
+                  TickerMode(enabled: i == _tab, child: pages[i]),
+              ],
+            ),
           ),
           bottomNavigationBar: _GoldenNavBar(
             tab: _tab,

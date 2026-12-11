@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
@@ -23,7 +24,7 @@ class QubaColors {
   static const creamBg = Color(0xFFF8F0E5);
   static const creamSecondary = Color(0xFFFCF8F1);
   static const creamCard = Color(0xFFFFFDF9);
-  static const creamBorder = Color(0xFFE8DAC0);
+  static const creamBorder = Color(0xFFDCC08C); // soft gold hairline
   static const inkText = Color(0xFF14201A);
   static const inkMuted = Color(0xFF6A6A5C);
   static const mintActive = Color(0xFFDCEFE4);
@@ -35,7 +36,7 @@ class QubaColors {
   static const nightBgBottom = Color(0xFF0A2A20);
   static const nightSecondary = Color(0xFF0B241B);
   static const nightCard = Color(0xFF0E2B21);
-  static const nightBorder = Color(0x40C9A45C); // gold @ 25%
+  static const nightBorder = Color(0x66C9A45C); // gold @ 40%
   static const nightText = Color(0xFFF6EDDA);
   static const nightMuted = Color(0xFFC9BEA4);
   static const nightActive = Color(0x2EC9A45C); // gold @ 18%
@@ -177,7 +178,7 @@ class QubaPalette {
     cardBorder: QubaColors.creamBorder,
     glassTop: Color(0xEBFFFFFF),
     glassBottom: Color(0xD9FFFDF8),
-    glassBorder: Color(0xE6FFFFFF),
+    glassBorder: Color(0x99C9A45C), // gold @ 60%
     glassHighlight: Color(0xFFFFFFFF),
     ink: QubaColors.inkText,
     muted: QubaColors.inkMuted,
@@ -205,7 +206,7 @@ class QubaPalette {
     cardBorder: QubaColors.nightBorder,
     glassTop: Color(0xD914392D),
     glassBottom: Color(0xCC0B241B),
-    glassBorder: Color(0x40C9A45C),
+    glassBorder: Color(0x66C9A45C), // gold @ 40%
     glassHighlight: Color(0x26FFF3D6),
     ink: QubaColors.nightText,
     muted: QubaColors.nightMuted,
@@ -227,6 +228,173 @@ class QubaPalette {
       Theme.of(context).brightness == Brightness.dark
       ? darkPalette
       : lightPalette;
+}
+
+/// Subtle shiny gold edge for QUBA's cards and premium surfaces
+/// (owner's order, 2026-12-11: "a little shiny gold texture borders").
+///
+/// A fine 1.2px diagonal gold gradient — bright champagne where the
+/// light catches the top-start corner, deeper antique gold through the
+/// middle, a softer gleam at the far corner — plus a faint inner
+/// highlight that fades down from the top edge and a whisper of static
+/// grain (deterministic speckles sitting on the border line itself).
+/// Tasteful on purpose: no thick frame, no glitter, no animation.
+///
+/// The border is painted entirely INSIDE the child's existing bounds
+/// (a foreground [CustomPaint]), so wrapping a surface changes no
+/// size, spacing or layout, and taps/ripples/clipping underneath keep
+/// working exactly as before. Painting is three strokes plus two
+/// [Canvas.drawPoints] calls — no blur, no image texture, nothing
+/// per-frame — so it stays cheap even in long scrolling lists, and
+/// [QubaGoldBorderPainter.shouldRepaint] is false unless the theme,
+/// radius or width actually change. The light source is physical
+/// (top-left), so it reads the same in LTR and RTL.
+class QubaGoldBorder extends StatelessWidget {
+  const QubaGoldBorder({
+    super.key,
+    required this.radius,
+    required this.child,
+    this.width = 1.2,
+    this.textured = true,
+  });
+
+  /// Corner radius of the surface being edged.
+  final double radius;
+  final Widget child;
+  final double width;
+
+  /// The faint static grain on the border line. Turn off only for a
+  /// surface so small the grain would read as noise.
+  final bool textured;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    foregroundPainter: QubaGoldBorderPainter(
+      dark: Theme.of(context).brightness == Brightness.dark,
+      radius: radius,
+      width: width,
+      textured: textured,
+    ),
+    child: child,
+  );
+}
+
+/// Painter behind [QubaGoldBorder]; public so screens with their own
+/// card surfaces (and tests) can reuse the exact same edge.
+class QubaGoldBorderPainter extends CustomPainter {
+  const QubaGoldBorderPainter({
+    required this.dark,
+    required this.radius,
+    this.width = 1.2,
+    this.textured = true,
+  });
+
+  final bool dark;
+  final double radius;
+  final double width;
+  final bool textured;
+
+  /// Diagonal foil ramp: champagne highlight, brand gold, antique
+  /// depth, a second softer gleam, then gold again.
+  List<Color> get _foil => dark
+      ? const [
+          Color(0xD9F3E3BC),
+          Color(0xD9D8B96E),
+          Color(0xB3A9823F),
+          Color(0xCCE6CB8E),
+          Color(0xB3C9A45C),
+        ]
+      : const [
+          Color(0xE6F0D99A),
+          Color(0xE6C9A45C),
+          Color(0xCCAA843F),
+          Color(0xE0DDBB74),
+          Color(0xCCB8934A),
+        ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final r = math.min(radius, math.min(size.width, size.height) / 2);
+    RRect edge(double inset) => RRect.fromRectAndRadius(
+      rect.deflate(inset),
+      Radius.circular(math.max(0, r - inset)),
+    );
+
+    // 1. The foil line itself, fully inside the bounds.
+    final line = edge(width / 2);
+    canvas.drawRRect(
+      line,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: _foil,
+          stops: const [0, 0.28, 0.55, 0.8, 1],
+        ).createShader(rect),
+    );
+
+    // 2. Soft shine: a hairline just inside the foil, brightest along
+    // the top edge and gone by a third of the way down.
+    final shine = (dark ? QubaColors.champagne : Colors.white).withValues(
+      alpha: dark ? 0.35 : 0.65,
+    );
+    canvas.drawRRect(
+      edge(width + 0.6),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.7
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [shine, shine.withValues(alpha: 0)],
+          stops: const [0, 0.32],
+        ).createShader(rect),
+    );
+
+    if (!textured) return;
+    // 3. Static grain: deterministic speckles ON the foil line, bright
+    // and deep grains alternating in a fixed pattern (same card, same
+    // grain, every paint — nothing twinkles). One drawPoints per tone.
+    final bright = <Offset>[];
+    final deep = <Offset>[];
+    for (final metric in (Path()..addRRect(line)).computeMetrics()) {
+      var i = 0;
+      for (var d = 7.0; d < metric.length; d += 17, i++) {
+        final hash = (i * 37 + 11) % 13;
+        if (hash < 4) continue; // sparse: grain, not glitter
+        final at = metric.getTangentForOffset(
+          math.min(metric.length, d + (hash - 6) * 0.8),
+        );
+        if (at == null) continue;
+        (hash.isEven ? bright : deep).add(at.position);
+      }
+    }
+    void grain(List<Offset> points, Color color) {
+      if (points.isEmpty) return;
+      canvas.drawPoints(
+        ui.PointMode.points,
+        points,
+        Paint()
+          ..color = color
+          ..strokeWidth = 1.1
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+
+    grain(bright, QubaColors.champagne.withValues(alpha: dark ? 0.5 : 0.65));
+    grain(deep, const Color(0xFF8F6E2E).withValues(alpha: dark ? 0.35 : 0.3));
+  }
+
+  @override
+  bool shouldRepaint(covariant QubaGoldBorderPainter old) =>
+      old.dark != dark ||
+      old.radius != radius ||
+      old.width != width ||
+      old.textured != textured;
 }
 
 /// Typography scale. Sizes are fixed steps so hierarchy reads the same

@@ -53,6 +53,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   Timer? _ticker;
   Timer? _ratingTimer;
+  Future<void>? _hadithFuture;
+  String? _hadithFutureLang;
 
   @override
   void initState() {
@@ -73,7 +75,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void _syncTicker() {
     if (widget.isActive) {
       _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
+        if (!mounted) return;
+        if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
+        setState(() {});
       });
     } else {
       _ticker?.cancel();
@@ -304,10 +308,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       ? const [Color(0xFF0F3D2E), Color(0xFF082219)]
                       : const [Color(0xFF0A6E51), Color(0xFF05432F)],
                 ),
-                border: Border.all(
-                  color: p.gold.withValues(alpha: p.dark ? 0.45 : 0.5),
-                  width: 1,
-                ),
               ),
               child: InkWell(
                 borderRadius: r,
@@ -318,6 +318,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
                 child: Stack(
                   children: [
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          foregroundPainter: QubaGoldBorderPainter(
+                            dark: p.dark,
+                            radius: QubaRadius.xl,
+                          ),
+                        ),
+                      ),
+                    ),
                     // Faint 8-point-star pattern + soft top highlight.
                     Positioned.fill(
                       child: IgnorePointer(
@@ -869,8 +879,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _nextEventStamp;
 
   IslamicEvent? _nextEventFor(DateTime now) {
-    final stamp =
-        '${now.year}-${now.month}-${now.day}/${HijriDate.dayOffset}';
+    final stamp = '${now.year}-${now.month}-${now.day}/${HijriDate.dayOffset}';
     if (stamp != _nextEventStamp) {
       _nextEventStamp = stamp;
       _nextEvent = nextIslamicEvent(now);
@@ -1115,10 +1124,15 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _hadithCategories(BuildContext context) {
     final p = QubaPalette.of(context);
+    final lang = HadithEncRepository.instance.defaultLanguageForApp(
+      appState.lang,
+    );
+    if (_hadithFuture == null || _hadithFutureLang != lang) {
+      _hadithFutureLang = lang;
+      _hadithFuture = HadithEncRepository.instance.ensureLanguage(lang);
+    }
     return FutureBuilder<void>(
-      future: HadithEncRepository.instance.ensureLanguage(
-        HadithEncRepository.instance.defaultLanguageForApp(appState.lang),
-      ),
+      future: _hadithFuture,
       builder: (context, snapshot) {
         final repo = HadithEncRepository.instance;
         final lang = repo.defaultLanguageForApp(appState.lang);

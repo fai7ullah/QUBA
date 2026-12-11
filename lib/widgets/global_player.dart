@@ -186,7 +186,16 @@ class _GlobalPlayerBar extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: p.cardFill,
                   borderRadius: BorderRadius.circular(28),
-                  border: Border.all(color: p.cardBorder, width: 1.2),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  foregroundPainter: QubaGoldBorderPainter(
+                    dark: p.dark,
+                    radius: 28,
+                  ),
                 ),
               ),
             ),

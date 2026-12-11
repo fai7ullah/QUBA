@@ -214,89 +214,53 @@ class SettingsScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                    DropdownButton<String>(
-                      value: appState.lang,
-                      underline: const SizedBox.shrink(),
-                      items: [
-                        for (final l in QubaStrings.allLangs)
-                          DropdownMenuItem(
-                            value: l,
-                            child: Text(QubaStrings.langNames[l]!),
-                          ),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) {
-                          appState.update(() => appState.lang = v);
-                        }
-                      },
+                    // Flexible: the widest language name must never
+                    // overflow the card (0.4px over at 390px once the
+                    // gold card edge arrived).
+                    Flexible(
+                      child: DropdownButton<String>(
+                        value: appState.lang,
+                        isExpanded: true,
+                        underline: const SizedBox.shrink(),
+                        items: [
+                          for (final l in QubaStrings.allLangs)
+                            DropdownMenuItem(
+                              value: l,
+                              child: Text(
+                                QubaStrings.langNames[l]!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            appState.update(() => appState.lang = v);
+                          }
+                        },
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(Icons.text_fields_rounded, color: p.accent),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        tr('arabic_text_size'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: p.ink,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${appState.arabicFontSize.round()}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: p.ink,
-                      ),
-                    ),
-                  ],
-                ),
-                Slider(
+                _FontSizeSlider(
+                  icon: Icons.text_fields_rounded,
+                  label: tr('arabic_text_size'),
                   value: appState.arabicFontSize,
                   min: 20,
                   max: 46,
                   divisions: 26,
-                  label: appState.arabicFontSize.round().toString(),
-                  onChanged: (v) =>
+                  onCommit: (v) =>
                       appState.update(() => appState.arabicFontSize = v),
                 ),
-                Row(
-                  children: [
-                    Icon(Icons.format_size_rounded, color: p.accent),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        tr('translation_text_size'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: p.ink,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${appState.translationFontSize.round()}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: p.ink,
-                      ),
-                    ),
-                  ],
-                ),
-                Slider(
+                _FontSizeSlider(
+                  icon: Icons.format_size_rounded,
+                  label: tr('translation_text_size'),
                   value: appState.translationFontSize,
                   min: 12,
                   max: 26,
                   divisions: 14,
-                  label: appState.translationFontSize.round().toString(),
-                  onChanged: (v) =>
+                  onCommit: (v) =>
                       appState.update(() => appState.translationFontSize = v),
                 ),
                 // Reciter: label-above-control, like Theme — the
@@ -718,7 +682,17 @@ class _NotificationStatusCard extends StatefulWidget {
       _NotificationStatusCardState();
 }
 
-class _NotificationStatusCardState extends State<_NotificationStatusCard> {
+class _NotificationStatusCardState extends State<_NotificationStatusCard>
+    with AutomaticKeepAliveClientMixin {
+  /// Kept alive inside the Settings ListView: without this the card
+  /// was disposed whenever it scrolled out of the cache extent, so
+  /// scrolling back re-queried the notification permissions over
+  /// platform channels, showed the loading spinners again and
+  /// changed height when the answer arrived (buttons appearing or
+  /// vanishing) — the list jumped under the finger.
+  @override
+  bool get wantKeepAlive => true;
+
   late Future<NotificationPermissionState> _future;
 
   /// Last ScheduleResult seen: when scheduleAll runs elsewhere (a
@@ -775,6 +749,7 @@ class _NotificationStatusCardState extends State<_NotificationStatusCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final p = QubaPalette.of(context);
     // A new schedule result (e.g. after a prayer toggle) means the
     // count below changed: re-query the live state in this build.
@@ -1119,6 +1094,78 @@ class _DailyReadingCard extends StatelessWidget {
             }),
         ],
       ),
+    );
+  }
+}
+
+/// A text-size row + slider that keeps the dragged value LOCAL while
+/// the finger moves and commits it to appState once, on release.
+/// Committing on every drag event (as before) notified the whole
+/// app — root MaterialApp and all five tabs rebuilt — and rewrote
+/// every preference dozens of times per drag, which made Settings
+/// stutter. The number and thumb still follow the finger exactly.
+class _FontSizeSlider extends StatefulWidget {
+  const _FontSizeSlider({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.onCommit,
+  });
+  final IconData icon;
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final ValueChanged<double> onCommit;
+
+  @override
+  State<_FontSizeSlider> createState() => _FontSizeSliderState();
+}
+
+class _FontSizeSliderState extends State<_FontSizeSlider> {
+  double? _dragging;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = QubaPalette.of(context);
+    final value = (_dragging ?? widget.value).clamp(widget.min, widget.max);
+    return Column(
+      children: [
+        Row(
+          children: [
+            Icon(widget.icon, color: p.accent),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontWeight: FontWeight.w600, color: p.ink),
+              ),
+            ),
+            Text(
+              '${value.round()}',
+              style: TextStyle(fontWeight: FontWeight.w700, color: p.ink),
+            ),
+          ],
+        ),
+        Slider(
+          value: value.toDouble(),
+          min: widget.min,
+          max: widget.max,
+          divisions: widget.divisions,
+          label: value.round().toString(),
+          onChanged: (v) => setState(() => _dragging = v),
+          onChangeEnd: (v) {
+            setState(() => _dragging = null);
+            if (v != widget.value) widget.onCommit(v);
+          },
+        ),
+      ],
     );
   }
 }

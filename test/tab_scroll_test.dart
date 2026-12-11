@@ -493,7 +493,12 @@ void main() {
     expect(find.byType(PrayerScreen), findsOneWidget);
 
     // Back returns Home; the Next Prayer card opens it too.
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PrayerScreen),
+        matching: find.byIcon(Icons.arrow_back_ios_new_rounded),
+      ).first,
+    );
     await pumpFrames(tester);
     expect(find.byType(PrayerScreen), findsNothing);
     await tester.tap(find.text('NEXT PRAYER'));
