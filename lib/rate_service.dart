@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:in_app_review/in_app_review.dart';
 
 import 'quba_log.dart';
