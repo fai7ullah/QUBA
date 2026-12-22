@@ -633,7 +633,7 @@ class SettingsScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'QUBA v1.4.0',
+                  'QUBA v1.4.1',
                   style: TextStyle(fontWeight: FontWeight.w800, color: p.ink),
                 ),
                 const SizedBox(height: 8),

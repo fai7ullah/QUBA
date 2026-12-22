@@ -315,8 +315,11 @@ class _ShellState extends State<Shell> {
         onOpenSettings: () => setState(() => _tab = 4),
         backController: _tabBack[1],
       ),
-      HadithScreen(backController: _tabBack[2]),
+      // Owner 2026-12-22: Extras in the CENTER of the nav bar as
+      // the eye-catching hook (all features live there).
+      // Order: Home, Quran, EXTRAS, Hadith, Settings.
       ExtrasScreen(onOpenFeature: _openFeatureKey),
+      HadithScreen(backController: _tabBack[3]),
       SettingsScreen(onOpenFeature: _openFeatureKey),
     ];
     // The ambient background wraps the whole Scaffold so the floating
@@ -354,8 +357,8 @@ class _ShellState extends State<Shell> {
   }
 }
 
-/// Floating liquid-glass bottom navigation: Home, Quran, Hadith,
-/// Extras, Settings. It sits in the Scaffold's bottom slot (so page
+/// Floating bottom navigation: Home, Quran, EXTRAS (center,
+/// raised gold-ring hook), Hadith, Settings. It sits in the Scaffold's bottom slot (so page
 /// content is never covered) but is drawn as an inset glass capsule
 /// with real backdrop blur, a hairline border and a soft shadow.
 class _GoldenNavBar extends StatelessWidget {
@@ -366,10 +369,11 @@ class _GoldenNavBar extends StatelessWidget {
   static const _items = [
     (QubaGlyph.home, 'home'),
     (QubaGlyph.quran, 'quran'),
-    (QubaGlyph.hadith, 'hadith'),
     (QubaGlyph.extras, 'extras'),
+    (QubaGlyph.hadith, 'hadith'),
     (QubaGlyph.settings, 'settings'),
   ];
+  static const _centerIndex = 2;
 
   @override
   Widget build(BuildContext context) {
@@ -396,6 +400,7 @@ class _GoldenNavBar extends StatelessWidget {
               ],
             ),
             child: ClipRRect(
+              clipBehavior: Clip.none,
               borderRadius: r,
               child: RepaintBoundary(
                 child: Container(
@@ -420,6 +425,7 @@ class _GoldenNavBar extends StatelessWidget {
                             glyph: _items[i].$1,
                             label: tr(_items[i].$2),
                             active: i == tab,
+                            center: i == _GoldenNavBar._centerIndex,
                             onTap: () {
                               if (i != tab) qubaHaptic();
                               onTab(i);
@@ -444,16 +450,118 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.active,
     required this.onTap,
+    this.center = false,
   });
   final QubaGlyph glyph;
   final String label;
   final bool active;
   final VoidCallback onTap;
 
+  /// Center hook item (Extras): bigger raised 3D-style gold-ring
+  /// button so the eye goes straight to where the features live.
+  final bool center;
+
   @override
   Widget build(BuildContext context) {
     final p = QubaPalette.of(context);
     final color = active ? p.activeText : p.muted;
+    if (center) {
+      return Semantics(
+        selected: active,
+        button: true,
+        label: label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(28),
+            onTap: onTap,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Transform.translate(
+                  offset: const Offset(0, -12),
+                  child: Container(
+                    key: const ValueKey('nav-extras-center'),
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: active
+                            ? const [Color(0xFF1B7A55), Color(0xFF0B4A33)]
+                            : const [Color(0xFF14624A), Color(0xFF083D2B)],
+                      ),
+                      border: Border.all(
+                        color: active
+                            ? QubaColors.goldLight
+                            : QubaColors.gold,
+                        width: 3,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          blurRadius: 12,
+                          offset: const Offset(0, 5),
+                        ),
+                        BoxShadow(
+                          color: QubaColors.gold.withValues(alpha: 0.35),
+                          blurRadius: 14,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Positioned(
+                          top: 6,
+                          left: 10,
+                          child: Container(
+                            width: 18,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(9),
+                              color: Colors.white.withValues(alpha: 0.28),
+                            ),
+                          ),
+                        ),
+                        QubaIcon(
+                          glyph,
+                          size: 30,
+                          color: QubaColors.goldLight,
+                          weight: 1.25,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Transform.translate(
+                  offset: const Offset(0, -10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                        color: p.dark
+                            ? QubaColors.goldLight
+                            : QubaColors.emeraldDeep,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Semantics(
       selected: active,
       button: true,

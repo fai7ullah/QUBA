@@ -135,10 +135,13 @@ class _HomeScreenState extends State<HomeScreen> {
           _greeting(context, now),
           _nextPrayerCard(context, next, now, today),
           _prayerPills(context, today, isTodayNext ? next.name : null),
-          _liveHaramainCard(context),
           _continueReadingCard(context),
           _dailyGoalCard(context),
           _verseOfDayCard(context, now),
+          // Owner 2026-12-22: big card, but a little down the page —
+          // after Continue Reading / Daily Goal / Verse of the Day,
+          // not directly below the prayer card.
+          _liveHaramainCard(context),
           _eventsCard(context, now),
           _shortcuts(context),
           _hadithCategories(context),
@@ -1216,14 +1219,14 @@ class _HomeScreenState extends State<HomeScreen> {
               context,
               tr('hadith_categories'),
               action: tr('view_all'),
-              onAction: () => widget.onGoTab(2),
+              onAction: () => widget.onGoTab(3),
             ),
             const SizedBox(height: QubaSpace.md),
             if (roots.isEmpty)
               GlassCard(
                 radius: 18,
                 padding: const EdgeInsets.all(16),
-                onTap: () => widget.onGoTab(2),
+                onTap: () => widget.onGoTab(3),
                 child: Text(
                   tr('hadith_title'),
                   style: TextStyle(
@@ -1270,7 +1273,7 @@ class _HomeScreenState extends State<HomeScreen> {
         horizontal: QubaSpace.sm,
         vertical: QubaSpace.md,
       ),
-      onTap: () => widget.onGoTab(2),
+      onTap: () => widget.onGoTab(3),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

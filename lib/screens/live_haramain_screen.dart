@@ -23,9 +23,28 @@ class LiveHaramainScreen extends StatefulWidget {
   static const makkahChannelId = 'UCos52azQNBgW63_9uDJoPDA';
   static const madinahChannelId = 'UCROKYPep-UuODNwyipe6JMw';
 
+  /// Identity YouTube requires from embedded-player clients.
+  /// Build-42 loaded the embed bare (no Referer) and YouTube
+  /// rejected it with Error 153 on the owner's phone. The player
+  /// page is now served with this base URL so the official iframe
+  /// request carries Referer: https://com.quba.app/ (the app ID).
+  static const embedOrigin = 'https://com.quba.app';
+
   static String embedUrl(String channelId) =>
       'https://www.youtube.com/embed/live_stream?channel=$channelId'
-      '&autoplay=1&playsinline=1&rel=0';
+      '&autoplay=1&playsinline=1&rel=0&origin=$embedOrigin';
+
+  /// Official YouTube player in an iframe, hosted on a page whose
+  /// base URL identifies the app (fixes Error 153). Playback is
+  /// still YouTube's own player; nothing is re-hosted.
+  static String embedHtml(String channelId) => '''
+<!DOCTYPE html>
+<html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;padding:0;background:#000;height:100%}
+iframe{border:0;width:100%;height:100%;display:block}</style></head>
+<body><iframe src="${embedUrl(channelId)}" title="Live Haramain"
+allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen
+referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>''';
 
   static String watchUrl(String channelId) =>
       'https://www.youtube.com/channel/$channelId/live';
@@ -61,7 +80,10 @@ class _LiveHaramainScreenState extends State<LiveHaramainScreen> {
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(Colors.black)
-      ..loadRequest(Uri.parse(LiveHaramainScreen.embedUrl(_channelId)));
+      ..loadHtmlString(
+        LiveHaramainScreen.embedHtml(_channelId),
+        baseUrl: LiveHaramainScreen.embedOrigin,
+      );
     if (mounted) setState(() {});
   }
 
