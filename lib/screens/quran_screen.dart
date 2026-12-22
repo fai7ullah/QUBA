@@ -7,6 +7,7 @@ import '../audio.dart';
 import '../data.dart';
 import '../i18n.dart';
 import '../juz_data.dart';
+import '../offline_guard.dart';
 import '../quba_ornaments.dart';
 import '../theme.dart';
 import '../feel.dart';
@@ -105,13 +106,17 @@ class _QuranScreenState extends State<QuranScreen> {
 
   void _playSurah(Surah s) {
     final audio = AudioService.instance;
-    if (appState.downloadedSurahs.contains(s.number)) {
-      // Offline file when the surah was downloaded once.
-      unawaited(audio.playSurah(s.number));
-    } else {
-      // Stream verse by verse from the start; auto-advances.
-      unawaited(audio.playAyah(s.number, 1));
-    }
+    unawaited(() async {
+      if (!await ensurePlayable(context, s.number)) return;
+      if (audio.isDownloadedSync(s.number) &&
+          audio.currentReciter.value.hasWholeSurahFiles) {
+        // Offline file when the surah was downloaded once.
+        await audio.playSurah(s.number);
+      } else {
+        // Stream (or play downloaded verses) from the start.
+        await audio.playAyah(s.number, 1);
+      }
+    }());
     widget.onOpenSurah(s.number);
   }
 

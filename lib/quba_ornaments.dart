@@ -340,7 +340,7 @@ class _SurahFramePainter extends CustomPainter {
       canvas.drawCircle(
         c,
         1.5,
-        Paint()..color = dark ? const Color(0xFF0E2B21) : Colors.white,
+        Paint()..color = dark ? const Color(0xFF081D15) : Colors.white,
       );
     }
 
@@ -395,7 +395,7 @@ class _SurahFramePainter extends CustomPainter {
 
     canvas.drawPath(
       cartouche(0),
-      Paint()..color = dark ? const Color(0xFF071E16) : const Color(0xFFFFFDF7),
+      Paint()..color = dark ? const Color(0xFF03100B) : const Color(0xFFFFFDF7),
     );
     canvas.drawPath(
       cartouche(0),
@@ -424,7 +424,7 @@ class _SurahFramePainter extends CustomPainter {
       canvas.drawCircle(
         Offset(mid, cy),
         2.0,
-        Paint()..color = dark ? const Color(0xFF0E2B21) : Colors.white,
+        Paint()..color = dark ? const Color(0xFF081D15) : Colors.white,
       );
       _diamond(canvas, Offset(start + dir * 2, cy), 3.2, fillFoil);
       _diamond(canvas, Offset(end, cy), 2.4, fillFoil);
@@ -549,7 +549,7 @@ class _AyahRosettePainter extends CustomPainter {
       Paint()
         ..shader = RadialGradient(
           colors: dark
-              ? const [Color(0xFF1A4A39), Color(0xFF0E2B21)]
+              ? const [Color(0xFF0E3325), Color(0xFF081D15)]
               : const [Color(0xFFFFFDF6), Color(0xFFF6E7C4)],
         ).createShader(rect),
     );

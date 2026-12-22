@@ -9,6 +9,7 @@ import '../audio.dart';
 import '../data.dart';
 import '../i18n.dart';
 import '../juz_data.dart';
+import '../offline_guard.dart';
 import '../mushaf_data.dart';
 import '../quba_ornaments.dart';
 import '../reading_tracker.dart';
@@ -315,7 +316,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
     if (isCurrent) {
       unawaited(audio.togglePause());
     } else {
-      unawaited(audio.playAyah(_surahNumber, ayah.number));
+      unawaited(() async {
+        if (await ensurePlayable(context, _surahNumber)) {
+          await audio.playAyah(_surahNumber, ayah.number);
+        }
+      }());
     }
   }
 

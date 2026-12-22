@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'quba_log.dart';
+
 /// Native helpers for the prayer extras (MainActivity.kt / SilentMode.kt).
 /// Every call is best-effort: on a platform without the channel (tests,
 /// iOS) it returns a safe default instead of throwing.
@@ -100,7 +102,7 @@ class AdhanAlarmBridge {
           }) ??
           -1;
     } catch (e) {
-      debugPrint('QUBA: native adhan schedule failed: $e');
+      qubaLog('QUBA: native adhan schedule failed: $e');
       return -1;
     }
   }
@@ -144,7 +146,7 @@ class AdhanAlarmBridge {
           }) ??
           -1;
     } catch (e) {
-      debugPrint('QUBA: countdown notification failed: $e');
+      qubaLog('QUBA: countdown notification failed: $e');
       return -1;
     }
   }
@@ -237,7 +239,7 @@ class SilentModeBridge {
         'mode': mode,
       });
     } catch (e) {
-      debugPrint('QUBA: silent schedule failed: $e');
+      qubaLog('QUBA: silent schedule failed: $e');
     }
   }
 

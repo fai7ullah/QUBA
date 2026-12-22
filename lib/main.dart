@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'analytics.dart';
 import 'app_state.dart';
 import 'data.dart';
 import 'hadith/hadith_screen.dart';
@@ -16,12 +19,14 @@ import 'wordbyword/wordbyword_screen.dart';
 import 'screens/adhan_settings_screen.dart';
 import 'screens/azkar_screen.dart';
 import 'screens/calendar_screen.dart';
+import 'screens/downloads_screen.dart';
 import 'screens/duas_screen.dart';
 import 'screens/events_screen.dart';
 import 'screens/fasting_screen.dart';
 import 'screens/extras_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/khatma_screen.dart';
+import 'screens/live_haramain_screen.dart';
 import 'screens/mosques_screen.dart';
 import 'screens/mushaf_screen.dart';
 import 'screens/names_screen.dart';
@@ -40,6 +45,7 @@ import 'screens/test_mode_screen.dart';
 import 'testmode/test_mode.dart';
 import 'screens/widget_screen.dart';
 import 'screens/zakat_screen.dart';
+import 'security_check.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'widgets/global_player.dart';
@@ -75,7 +81,29 @@ Future<void> main() async {
       ),
     );
   };
+  Analytics.instance.installErrorHandlers();
   runApp(const QubaApp());
+  unawaited(Analytics.instance.log('app_open'));
+  // Tamper self-check: warn (never block) if this copy was modified
+  // and re-signed by someone else.
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    if (await SecurityCheck.signatureMatches()) return;
+    final ctx = QubaApp.navigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    await showDialog<void>(
+      context: ctx,
+      builder: (dctx) => AlertDialog(
+        title: Text(tr('tamper_title')),
+        content: Text(tr('tamper_body')),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(dctx).pop(),
+            child: Text(tr('close')),
+          ),
+        ],
+      ),
+    );
+  });
   // Register prayer alerts after the first frame so startup stays instant.
   WidgetsBinding.instance.addPostFrameCallback((_) async {
     await NotificationService.instance.init();
@@ -130,11 +158,12 @@ class QubaApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        home: appState.onboardingDone
+        home: appState.setupComplete
             ? const Shell()
-            // First run: language → location → Adhan voice + alerts.
+            // First run (every fresh install): mandatory language →
+            // mandatory location → download offer → Adhan/alerts.
             // completeOnboarding() notifies appState, so this rebuilds
-            // into the Shell when the flow finishes (or is skipped).
+            // into the Shell when the flow finishes.
             : OnboardingScreen(onDone: () {}),
       ),
     );
@@ -255,6 +284,10 @@ class _ShellState extends State<Shell> {
         return const QazaScreen();
       case 'adhan_settings':
         return const AdhanSettingsScreen();
+      case 'live_haramain':
+        return const LiveHaramainScreen();
+      case 'downloads':
+        return const DownloadsScreen();
       default:
         return const QiblaScreen();
     }

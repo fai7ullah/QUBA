@@ -9,7 +9,9 @@ import '../audio.dart';
 import '../data.dart';
 import '../i18n.dart';
 import '../juz_data.dart';
+import '../offline_guard.dart';
 import '../mushaf_data.dart';
+import '../quba_log.dart';
 import '../reading_tracker.dart';
 import '../theme.dart';
 import '../feel.dart';
@@ -763,7 +765,7 @@ class _MushafScreenState extends State<MushafScreen> {
       await QuranRepository.instance.load();
       await MushafData.instance.load();
     } catch (e) {
-      debugPrint('QUBA mushaf load error: $e');
+      qubaLog('QUBA mushaf load error: $e');
     }
     if (!mounted) return;
     final ok = QuranRepository.instance.loaded && MushafData.instance.loaded;
@@ -1299,7 +1301,11 @@ class _MushafPageState extends State<_MushafPage> {
     if (isCurrent) {
       unawaited(audio.togglePause());
     } else {
-      unawaited(audio.playAyah(surah, ayah));
+      unawaited(() async {
+        if (await ensurePlayable(context, surah)) {
+          await audio.playAyah(surah, ayah);
+        }
+      }());
     }
   }
 

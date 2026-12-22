@@ -54,6 +54,13 @@ android {
             // `flutter run --release` works and test updates install
             // over each other. A real release key comes at Play time.
             signingConfig = signingConfigs.getByName("debug")
+            // Security hardening (2026-12-22): R8 code shrinking +
+            // obfuscation and resource shrinking in release builds.
+            // Keep-rules live in proguard-rules.pro (notifications Gson
+            // types, plugin entry points). Signing key UNCHANGED in
+            // this round so updates install over build-40.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

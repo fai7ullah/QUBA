@@ -3,6 +3,8 @@
          (prayer times from GPS), notifications + exact alarms (Athan alerts),
          boot completed (restore alerts after reboot), vibrate. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Connectivity state: Wi-Fi-only downloads + offline popup. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -33,6 +35,11 @@
         android:label="QUBA"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true">
         <activity
             android:name=".MainActivity"

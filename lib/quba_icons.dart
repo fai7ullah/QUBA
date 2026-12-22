@@ -39,6 +39,7 @@ enum QubaGlyph {
   widget,
   search,
   moon,
+  live,
 }
 
 /// Paints one [QubaGlyph] at [size] in [color].
@@ -178,6 +179,8 @@ class _QubaGlyphs {
         _widget();
       case QubaGlyph.search:
         _search();
+      case QubaGlyph.live:
+        _live();
       case QubaGlyph.moon:
         _moon();
     }
@@ -415,27 +418,48 @@ class _QubaGlyphs {
     _dot(12, 12, 0.95);
   }
 
+  void _live() {
+    // Kaaba block with a play triangle: live broadcast from Makkah.
+    c.drawRRect(
+      RRect.fromLTRBR(4.2, 6.2, 19.8, 19.4, const Radius.circular(1.6)),
+      s,
+    );
+    _line(4.2, 10.2, 19.8, 10.2);
+    final play = Path()
+      ..moveTo(10.4, 12.6)
+      ..lineTo(10.4, 17.2)
+      ..lineTo(14.6, 14.9)
+      ..close();
+    c.drawPath(play, f);
+  }
+
   void _duas() {
-    // Two open palms raised in supplication, tilted gently outward.
+    // Two open palms raised in supplication (2026-12-22 fix): both
+    // hands point UP in the same direction, fingers together at the
+    // top, thumbs on the INNER sides facing each other — the classic
+    // dua position. The right hand is the exact mirror of the left,
+    // so the pair is perfectly symmetric in LTR and RTL alike.
     for (final mirror in [false, true]) {
       c.save();
       if (mirror) {
         c.translate(24, 0);
         c.scale(-1, 1);
       }
-      c.translate(8.6, 20.8);
-      c.rotate(-0.16);
+      c.translate(7.4, 20.6);
+      c.rotate(-0.08);
       final hand = Path()
-        ..moveTo(2.2, 0)
-        ..lineTo(2.2, -12.6)
-        ..cubicTo(2.2, -16.4, -2.6, -16.4, -2.6, -12.6)
-        ..lineTo(-2.6, -7.6)
-        ..cubicTo(-3.4, -9.4, -5.6, -9.2, -5.0, -7.2)
-        ..cubicTo(-4.4, -5.4, -3.2, -3.4, -2.4, -2.2)
-        ..lineTo(-2.4, 0);
+        ..moveTo(-2.6, 0)
+        ..lineTo(-2.6, -10.5)
+        ..cubicTo(-2.6, -13.8, 0.8, -14.6, 1.6, -12.2)
+        ..lineTo(2.0, -8.5)
+        // Thumb on the inner side, curving out toward the other hand.
+        ..cubicTo(3.8, -9.8, 5.2, -8.6, 4.4, -6.8)
+        ..cubicTo(3.8, -5.2, 2.6, -3.8, 2.2, -2.4)
+        ..lineTo(2.2, 0);
       c.drawPath(hand, s);
-      // Finger separations.
-      _line(-0.2, -14.4, -0.2, -9.6);
+      // Finger separations, both hands identical.
+      _line(-0.9, -12.8, -0.9, -8.8);
+      _line(0.7, -13.2, 0.7, -9.0);
       c.restore();
     }
   }

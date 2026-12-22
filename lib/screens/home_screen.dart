@@ -135,6 +135,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _greeting(context, now),
           _nextPrayerCard(context, next, now, today),
           _prayerPills(context, today, isTodayNext ? next.name : null),
+          _liveHaramainCard(context),
           _continueReadingCard(context),
           _dailyGoalCard(context),
           _verseOfDayCard(context, now),
@@ -1048,6 +1049,77 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// BIG Live Haramain card (owner's order 2026-12-22): official
+  /// Makkah + Madinah live broadcasts, one tap from Home.
+  Widget _liveHaramainCard(BuildContext context) {
+    final p = QubaPalette.of(context);
+    return GlassCard(
+      key: const ValueKey('home-live-haramain'),
+      radius: QubaRadius.xl,
+      borderColor: p.gold.withValues(alpha: 0.75),
+      tint: p.activeFill.withValues(alpha: 0.45),
+      padding: const EdgeInsets.all(18),
+      onTap: () => widget.onOpenFeature('live_haramain'),
+      child: Row(
+        children: [
+          GoldMedallionIcon(glyph: QubaGlyph.live, size: 64, iconSize: 34),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Color(0xFFD32F2F),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Flexible(
+                      child: Text(
+                        tr('live_haramain'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: p.ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr('live_haramain_desc'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13.5, color: p.muted),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  tr('live_watch'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: p.emerald,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: p.muted),
+        ],
+      ),
     );
   }
 

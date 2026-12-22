@@ -559,6 +559,8 @@ class SettingsScreen extends StatelessWidget {
                   (QubaGlyph.names, tr('names99'), 'names'),
                   (QubaGlyph.tasbih, tr('tasbih'), 'tasbih'),
                   (QubaGlyph.search, tr('search_quran'), 'search'),
+                  (QubaGlyph.live, tr('live_haramain'), 'live_haramain'),
+                  (QubaGlyph.quran, tr('downloads_title'), 'downloads'),
                 ])
                   ListTile(
                     leading: QubaIcon(f.$1, size: 24, color: p.accent),
@@ -571,13 +573,67 @@ class SettingsScreen extends StatelessWidget {
           ),
           _section(context, tr('backup_title')),
           const _BackupCard(),
+          _section(context, tr('privacy_title')),
+          GlassCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr('analytics_title'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: p.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            tr('analytics_desc'),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.4,
+                              color: p.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    GlassSwitch(
+                      value: !appState.analyticsOptOut,
+                      onChanged: (v) => appState.update(
+                        () => appState.analyticsOptOut = !v,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  tr('privacy_body'),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.55,
+                    color: p.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
           _section(context, tr('about')),
           GlassCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'QUBA v1.0 (Flutter)',
+                  'QUBA v1.4.0',
                   style: TextStyle(fontWeight: FontWeight.w800, color: p.ink),
                 ),
                 const SizedBox(height: 8),

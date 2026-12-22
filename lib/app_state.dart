@@ -102,8 +102,30 @@ class AppState extends ChangeNotifier {
   /// 'ar.abdulsamad', 'ar.mahermuaiqly', 'ar.saoodshuraym'.
   String reciterId = 'ar.alafasy';
 
-  /// First-run onboarding completed (shown once, skippable).
+  /// First-run onboarding completed. Since 2026-12-22 the language
+  /// and location steps are mandatory explicit choices on every
+  /// fresh install (owner's order); only the download offer and
+  /// Adhan steps can be skipped.
   bool onboardingDone = false;
+
+  /// The user explicitly tapped a language in first-install setup
+  /// (or is an existing user from before this gate existed).
+  bool languageChosen = false;
+
+  /// The user explicitly chose a location (GPS, city, or Kabul)
+  /// in first-install setup (or is an existing user).
+  bool locationChosen = false;
+
+  /// First-install offline-download offer has been shown/answered.
+  bool downloadOfferSeen = false;
+
+  /// Downloads only on Wi-Fi (Download Manager setting, default on
+  /// so a fresh install never eats mobile data by surprise).
+  bool wifiOnlyDownloads = true;
+
+  /// Anonymous analytics opt-out (Settings). Analytics only ever
+  /// sends aggregate, non-personal events; see analytics.dart.
+  bool analyticsOptOut = false;
 
   /// Prayer log: "yyyy-MM-dd" -> set of prayer names marked prayed
   /// (Fajr, Dhuhr, Asr, Maghrib, Isha). Sunrise is not a prayer and is
@@ -323,6 +345,13 @@ class AppState extends ChangeNotifier {
     onboardingDone =
         p.getBool('onboarding_done') ??
         (p.containsKey('lat') || p.containsKey('locationName'));
+    // Existing users (onboarding already done, incl. legacy installs)
+    // are never re-gated; fresh installs must choose explicitly.
+    languageChosen = p.getBool('language_chosen') ?? onboardingDone;
+    locationChosen = p.getBool('location_chosen') ?? onboardingDone;
+    downloadOfferSeen = p.getBool('download_offer_seen') ?? onboardingDone;
+    wifiOnlyDownloads = p.getBool('wifi_only_downloads') ?? true;
+    analyticsOptOut = p.getBool('analytics_opt_out') ?? false;
     final logEntries = p.getStringList('prayer_log') ?? const [];
     final log = <String, Set<String>>{};
     for (final e in logEntries) {
@@ -468,6 +497,11 @@ class AppState extends ChangeNotifier {
     await p.setString('translation_id', translationId);
     await p.setString('reciter_id', reciterId);
     await p.setBool('onboarding_done', onboardingDone);
+    await p.setBool('language_chosen', languageChosen);
+    await p.setBool('location_chosen', locationChosen);
+    await p.setBool('download_offer_seen', downloadOfferSeen);
+    await p.setBool('wifi_only_downloads', wifiOnlyDownloads);
+    await p.setBool('analytics_opt_out', analyticsOptOut);
     await p.setStringList('prayer_log', [
       for (final date in prayerLog.keys)
         for (final prayer in prayerLog[date]!) '$date:$prayer',
@@ -575,6 +609,10 @@ class AppState extends ChangeNotifier {
   void setTranslation(String id) => update(() => translationId = id);
 
   void completeOnboarding() => update(() => onboardingDone = true);
+
+  /// True only when first-install setup is fully satisfied.
+  bool get setupComplete =>
+      onboardingDone && languageChosen && locationChosen;
 
   static int _epochDayNow() =>
       DateTime.now().difference(DateTime.utc(1970)).inDays;

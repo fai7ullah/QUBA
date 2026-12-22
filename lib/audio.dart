@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app_state.dart';
 import 'data.dart';
+import 'quba_log.dart';
 import 'reciters.dart';
 
 /// How one verse repeats (memorisation tool).
@@ -159,6 +161,21 @@ class AudioService {
   final ValueNotifier<int?> downloadingSurah = ValueNotifier(null);
   final ValueNotifier<double> downloadProgress = ValueNotifier(0);
 
+  // ---- Download Manager state (2026-12-22) ----
+  /// Surahs waiting behind the active download (current reciter).
+  final ValueNotifier<List<int>> downloadQueue = ValueNotifier(const []);
+
+  /// True while the user paused downloads (queue kept).
+  final ValueNotifier<bool> downloadPaused = ValueNotifier(false);
+
+  /// Why downloads are blocked right now: 'wifi' (Wi-Fi-only is on
+  /// and there is no Wi-Fi), 'offline', or null when not blocked.
+  final ValueNotifier<String?> downloadBlocked = ValueNotifier(null);
+
+  bool _cancelRequested = false;
+  int? _sizeCacheBytes;
+  String? _sizeCacheReciter;
+
   /// The active reciter (follows appState.reciterId).
   final ValueNotifier<Reciter> currentReciter = ValueNotifier(
     reciterById(appState.reciterId),
@@ -281,7 +298,7 @@ class AudioService {
       if (generation != _sessionGeneration) return;
       await player.play();
     } catch (e) {
-      debugPrint('QUBA audio error: $e');
+      qubaLog('QUBA audio error: $e');
       if (generation == _sessionGeneration) {
         currentSurah.value = null;
         currentAyah.value = null;
@@ -326,7 +343,7 @@ class AudioService {
       if (generation != _sessionGeneration) return;
       await player.play();
     } catch (e) {
-      debugPrint('QUBA audio error: $e');
+      qubaLog('QUBA audio error: $e');
       if (generation == _sessionGeneration) {
         currentSurah.value = null;
         currentAyah.value = null;
@@ -350,7 +367,7 @@ class AudioService {
       if (generation != _sessionGeneration) return;
       await player.play();
     } catch (e) {
-      debugPrint('QUBA audio error: $e');
+      qubaLog('QUBA audio error: $e');
       if (generation == _sessionGeneration) {
         currentSurah.value = null;
         currentAyah.value = null;
@@ -486,79 +503,235 @@ class AudioService {
   // Downloads.
   // ------------------------------------------------------------------
 
-  Future<bool> downloadSurah(int surah) async {
-    if (downloadingSurah.value != null) return false;
-    if (_reciter.hasWholeSurahFiles) {
-      return _downloadWholeSurah(surah);
+  /// Connectivity snapshot for download/playback decisions.
+  Future<List<ConnectivityResult>> connectivity() async {
+    try {
+      return await Connectivity().checkConnectivity();
+    } catch (_) {
+      return const [ConnectivityResult.none];
     }
-    return _downloadSurahVerses(surah);
   }
 
-  Future<bool> _downloadWholeSurah(int surah) async {
+  Future<bool> get isOnline async {
+    final c = await connectivity();
+    return c.any((r) => r != ConnectivityResult.none);
+  }
+
+  Future<bool> get isOnWifi async {
+    final c = await connectivity();
+    return c.contains(ConnectivityResult.wifi) ||
+        c.contains(ConnectivityResult.ethernet);
+  }
+
+  /// Null when downloads may proceed; 'offline' or 'wifi' when the
+  /// Wi-Fi-only setting / no connection blocks them.
+  Future<String?> downloadBlockReason() async {
+    if (!await isOnline) return 'offline';
+    if (appState.wifiOnlyDownloads && !await isOnWifi) return 'wifi';
+    return null;
+  }
+
+  void pauseDownloads() => downloadPaused.value = true;
+
+  void resumeDownloads() {
+    downloadPaused.value = false;
+    downloadBlocked.value = null;
+  }
+
+  /// Cancel the active download and clear the queue. Partial files
+  /// are removed; completed surahs stay.
+  void cancelDownloads() {
+    _cancelRequested = true;
+    downloadPaused.value = false;
+    downloadQueue.value = const [];
+  }
+
+  Future<void> _waitWhilePaused() async {
+    while (downloadPaused.value && !_cancelRequested) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
+  }
+
+  /// Queue [surahs] for download with the CURRENT reciter (captured
+  /// now — switching reciter mid-queue never mixes editions).
+  /// Already-downloaded surahs are skipped. Returns how many were
+  /// newly completed. Honours pause/cancel and Wi-Fi-only.
+  Future<int> downloadMany(List<int> surahs) async {
+    final reciter = _reciter;
+    final todo = <int>[];
+    for (final surah in surahs) {
+      if (!await isDownloadedFor(reciter, surah)) todo.add(surah);
+    }
+    if (todo.isEmpty) return 0;
+    _cancelRequested = false;
+    downloadBlocked.value = null;
+    var done = 0;
+    for (var i = 0; i < todo.length; i++) {
+      if (_cancelRequested) break;
+      downloadQueue.value = todo.sublist(i + 1);
+      final reason = await downloadBlockReason();
+      if (reason != null) {
+        downloadBlocked.value = reason;
+        downloadQueue.value = todo.sublist(i);
+        break;
+      }
+      final ok = reciter.hasWholeSurahFiles
+          ? await _downloadWholeSurah(todo[i], reciter)
+          : await _downloadSurahVerses(todo[i], reciter);
+      if (ok) done++;
+      if (_cancelRequested) break;
+    }
+    downloadQueue.value = const [];
+    return done;
+  }
+
+  Future<bool> downloadSurah(int surah) async {
+    if (downloadingSurah.value != null) return false;
+    final reason = await downloadBlockReason();
+    if (reason != null) {
+      downloadBlocked.value = reason;
+      return false;
+    }
+    _cancelRequested = false;
+    final reciter = _reciter;
+    if (reciter.hasWholeSurahFiles) {
+      return _downloadWholeSurah(surah, reciter);
+    }
+    return _downloadSurahVerses(surah, reciter);
+  }
+
+  Future<bool> isDownloadedFor(Reciter reciter, int surah) async {
+    if (reciter.hasWholeSurahFiles) {
+      final f = await _localFileFor(reciter, surah);
+      return f.exists();
+    }
+    final repo = QuranRepository.instance;
+    final count = repo.surah(surah).ayahCount;
+    for (var a = 1; a <= count; a++) {
+      final f =
+          await _localAyahFile(reciter.id, repo.globalIndexOf(surah, a));
+      if (!await f.exists()) return false;
+    }
+    return true;
+  }
+
+  Future<File> _localFileFor(Reciter reciter, int surah) async {
+    final dir = await _audioDir();
+    if (reciter.id == 'ar.alafasy') {
+      return File('${dir.path}/surah_$surah.mp3');
+    }
+    final reciterDir = Directory('${dir.path}/${reciter.id}');
+    if (!await reciterDir.exists()) {
+      await reciterDir.create(recursive: true);
+    }
+    return File('${reciterDir.path}/surah_$surah.mp3');
+  }
+
+  Future<bool> _downloadWholeSurah(int surah, Reciter reciter) async {
     downloadingSurah.value = surah;
     downloadProgress.value = 0;
+    final client = http.Client();
+    File? part;
     try {
-      final req = http.Request('GET', Uri.parse(_reciter.surahUrl(surah)));
-      final res = await http.Client().send(req);
+      final req = http.Request('GET', Uri.parse(reciter.surahUrl(surah)));
+      final res = await client.send(req).timeout(const Duration(seconds: 30));
       if (res.statusCode != 200) return false;
       final total = res.contentLength ?? 0;
-      final f = await _localFile(surah);
-      final sink = f.openWrite();
+      final f = await _localFileFor(reciter, surah);
+      // Write to a .part file and rename on success, so a killed or
+      // cancelled download never leaves a truncated file that
+      // playback would treat as downloaded.
+      part = File('${f.path}.part');
+      final sink = part.openWrite();
       var received = 0;
       await for (final chunk in res.stream) {
+        if (_cancelRequested) {
+          await sink.close();
+          if (await part.exists()) await part.delete();
+          return false;
+        }
+        await _waitWhilePaused();
+        if (_cancelRequested) {
+          await sink.close();
+          if (await part.exists()) await part.delete();
+          return false;
+        }
         sink.add(chunk);
         received += chunk.length;
         if (total > 0) downloadProgress.value = received / total;
       }
       await sink.close();
-      if (_reciter.id == 'ar.alafasy') {
+      if (total > 0 && received != total) {
+        if (await part.exists()) await part.delete();
+        return false;
+      }
+      await part.rename(f.path);
+      if (reciter.id == 'ar.alafasy') {
         appState.markDownloaded(surah);
       } else {
-        appState.markSurahDownloadedFor(_reciter.id, surah);
+        appState.markSurahDownloadedFor(reciter.id, surah);
       }
       return true;
     } catch (e) {
-      debugPrint('QUBA download error: $e');
+      qubaLog('QUBA download error: $e');
+      try {
+        if (part != null && await part.exists()) await part.delete();
+      } catch (_) {}
       return false;
     } finally {
+      client.close();
       downloadingSurah.value = null;
       downloadProgress.value = 0;
     }
   }
 
   /// Verse-by-verse download for reciters without whole-surah files.
-  /// On any failure the files written in this attempt are removed so a
-  /// surah is never left half-downloaded.
-  Future<bool> _downloadSurahVerses(int surah) async {
+  /// On any failure/cancel the files written in this attempt are
+  /// removed so a surah is never left half-downloaded.
+  Future<bool> _downloadSurahVerses(int surah, Reciter reciter) async {
     downloadingSurah.value = surah;
     downloadProgress.value = 0;
     final written = <File>[];
     final client = http.Client();
+    var success = false;
     try {
       final repo = QuranRepository.instance;
       final count = repo.surah(surah).ayahCount;
       for (var a = 1; a <= count; a++) {
+        if (_cancelRequested) return false;
+        await _waitWhilePaused();
+        if (_cancelRequested) return false;
         final global = repo.globalIndexOf(surah, a);
-        final res = await client.get(
-          Uri.parse(
-            _reciter.ayahUrlFor(surah: surah, ayah: a, globalAyahIndex: global),
-          ),
-        );
-        if (res.statusCode != 200) return false;
-        final f = await _localAyahFile(_reciter.id, global);
-        await f.writeAsBytes(res.bodyBytes);
-        written.add(f);
+        final f = await _localAyahFile(reciter.id, global);
+        if (!await f.exists()) {
+          final res = await client
+              .get(
+                Uri.parse(
+                  reciter.ayahUrlFor(
+                    surah: surah,
+                    ayah: a,
+                    globalAyahIndex: global,
+                  ),
+                ),
+              )
+              .timeout(const Duration(seconds: 30));
+          if (res.statusCode != 200) return false;
+          final part = File('${f.path}.part');
+          await part.writeAsBytes(res.bodyBytes);
+          await part.rename(f.path);
+          written.add(f);
+        }
         downloadProgress.value = a / count;
       }
-      appState.markSurahDownloadedFor(_reciter.id, surah);
+      appState.markSurahDownloadedFor(reciter.id, surah);
+      success = true;
       return true;
     } catch (e) {
-      debugPrint('QUBA download error: $e');
+      qubaLog('QUBA download error: $e');
       return false;
     } finally {
       client.close();
-      if (downloadingSurah.value == surah &&
-          !appState.isSurahDownloadedFor(_reciter.id, surah)) {
+      if (!success) {
         for (final f in written) {
           try {
             if (await f.exists()) await f.delete();
@@ -571,22 +744,105 @@ class AudioService {
   }
 
   Future<void> deleteDownload(int surah) async {
-    if (_reciter.hasWholeSurahFiles) {
-      final f = await _localFile(surah);
+    final reciter = _reciter;
+    if (reciter.hasWholeSurahFiles) {
+      final f = await _localFileFor(reciter, surah);
       if (await f.exists()) await f.delete();
-      if (_reciter.id == 'ar.alafasy') {
+      if (reciter.id == 'ar.alafasy') {
         appState.unmarkDownloaded(surah);
       } else {
-        appState.unmarkSurahDownloadedFor(_reciter.id, surah);
+        appState.unmarkSurahDownloadedFor(reciter.id, surah);
       }
       return;
     }
     final repo = QuranRepository.instance;
     final count = repo.surah(surah).ayahCount;
     for (var a = 1; a <= count; a++) {
-      final f = await _localAyahFile(_reciter.id, repo.globalIndexOf(surah, a));
+      final f =
+          await _localAyahFile(reciter.id, repo.globalIndexOf(surah, a));
       if (await f.exists()) await f.delete();
     }
-    appState.unmarkSurahDownloadedFor(_reciter.id, surah);
+    appState.unmarkSurahDownloadedFor(reciter.id, surah);
+  }
+
+  /// Total bytes of downloaded audio on disk (all reciters).
+  Future<int> storageBytes() async {
+    try {
+      final dir = await _audioDir();
+      var total = 0;
+      await for (final e in dir.list(recursive: true)) {
+        if (e is File && !e.path.endsWith('.part')) {
+          total += await e.length();
+        }
+      }
+      return total;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  /// Delete every downloaded audio file and clear the flags.
+  Future<void> deleteAllDownloads() async {
+    cancelDownloads();
+    try {
+      final dir = await _audioDir();
+      await for (final e in dir.list()) {
+        await e.delete(recursive: true);
+      }
+    } catch (_) {}
+    appState.update(() {
+      appState.downloadedSurahs = {};
+      appState.downloadedAyahSets = {};
+    });
+  }
+
+  /// Exact total size of downloading the whole Quran with the
+  /// current reciter when whole-surah files exist (HEAD-probed,
+  /// cached); otherwise a bitrate-scaled estimate. [exact] says
+  /// which one the UI may claim.
+  Future<({int bytes, bool exact})> downloadAllSize() async {
+    final reciter = _reciter;
+    if (_sizeCacheReciter == reciter.id && _sizeCacheBytes != null) {
+      return (bytes: _sizeCacheBytes!, exact: reciter.hasWholeSurahFiles);
+    }
+    if (!reciter.hasWholeSurahFiles) {
+      // Alafasy 128kbps whole Quran measured 1,789,964,739 bytes
+      // (HEAD sum, 2026-12-22); scale by bitrate as an estimate.
+      final est = (1789964739 * reciter.bitrate / 128).round();
+      _sizeCacheBytes = est;
+      _sizeCacheReciter = reciter.id;
+      return (bytes: est, exact: false);
+    }
+    final client = http.Client();
+    try {
+      var total = 0;
+      // Probe in batches so the offer shows the REAL size without
+      // hammering the CDN with 114 simultaneous requests.
+      for (var start = 1; start <= 114; start += 12) {
+        final batch = [
+          for (var n = start; n < start + 12 && n <= 114; n++) n,
+        ];
+        final sizes = await Future.wait(
+          batch.map((n) async {
+            try {
+              final res = await client
+                  .head(Uri.parse(reciter.surahUrl(n)))
+                  .timeout(const Duration(seconds: 20));
+              return int.tryParse(res.headers['content-length'] ?? '') ?? 0;
+            } catch (_) {
+              return 0;
+            }
+          }),
+        );
+        total += sizes.fold(0, (a, b) => a + b);
+      }
+      if (total > 0) {
+        _sizeCacheBytes = total;
+        _sizeCacheReciter = reciter.id;
+      }
+      return (bytes: total, exact: total > 0);
+    } finally {
+      client.close();
+    }
   }
 }

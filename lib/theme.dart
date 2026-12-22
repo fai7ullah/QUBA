@@ -8,7 +8,8 @@ import 'package:flutter/material.dart';
 ///
 /// Light mode: warm ivory (#F8F0E5) body, real frosted-glass cards,
 /// emerald (#075B43) ink and gold (#C9A45C) accents.
-/// Dark mode: a deep emerald-black gradient (#04130E → #0A2A20) with a
+/// Dark mode: a near-black emerald gradient (#010806 → #051A12), made
+/// noticeably darker 2026-12-22 at the owner's request with a
 /// soft gold ambient glow, glass cards with gold hairline borders,
 /// warm cream text and gold accents for every active state.
 class QubaColors {
@@ -31,11 +32,11 @@ class QubaColors {
   static const mintActiveText = Color(0xFF05432F);
 
   // Dark — emerald-black gradient, glass cards, cream text, gold accents.
-  static const nightBgTop = Color(0xFF04130E);
-  static const nightBg = Color(0xFF071E16);
-  static const nightBgBottom = Color(0xFF0A2A20);
-  static const nightSecondary = Color(0xFF0B241B);
-  static const nightCard = Color(0xFF0E2B21);
+  static const nightBgTop = Color(0xFF010806);
+  static const nightBg = Color(0xFF03100B);
+  static const nightBgBottom = Color(0xFF051A12);
+  static const nightSecondary = Color(0xFF06150F);
+  static const nightCard = Color(0xFF081D15);
   static const nightBorder = Color(0x66C9A45C); // gold @ 40%
   static const nightText = Color(0xFFF6EDDA);
   static const nightMuted = Color(0xFFC9BEA4);
@@ -204,8 +205,8 @@ class QubaPalette {
     bgBottom: QubaColors.nightBgBottom,
     cardFill: QubaColors.nightCard,
     cardBorder: QubaColors.nightBorder,
-    glassTop: Color(0xD914392D),
-    glassBottom: Color(0xCC0B241B),
+    glassTop: Color(0xD90A2018),
+    glassBottom: Color(0xCC05120C),
     glassBorder: Color(0x66C9A45C), // gold @ 40%
     glassHighlight: Color(0x26FFF3D6),
     ink: QubaColors.nightText,

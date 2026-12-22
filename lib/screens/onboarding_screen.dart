@@ -4,17 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../app_state.dart';
+import '../cities.dart';
 import '../audio.dart';
 import '../homewidget/home_widget_service.dart';
 import '../i18n.dart';
 import '../notifications.dart';
+import 'downloads_screen.dart';
 import '../prayer_native.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-/// First-run onboarding: three quick steps, skippable at every step.
-/// (1) language, (2) location (GPS or the Kabul default), (3) Adhan voice
-/// with preview + the notification permission.
+/// First-run onboarding (2026-12-22): four steps. (1) language and
+/// (2) location are MANDATORY explicit choices on every fresh
+/// install (owner's order) — no Skip, no swipe-past, Next stays
+/// disabled until the user taps a choice, and the whole app turns
+/// to the chosen language immediately. (3) offline-download offer
+/// (Download all with real size / Choose surahs / Later).
+/// (4) Adhan voice + notification permission (skippable).
 ///
 /// Shown by main.dart when `!appState.onboardingDone`. Existing installs
 /// that already saved a location skip it (see [AppState.load]).
@@ -30,7 +36,7 @@ class OnboardingScreen extends StatefulWidget {
 enum _LocStatus { idle, locating, denied, failed }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  static const int _steps = 3;
+  static const int _steps = 4;
   static const List<String> _fivePrayers = [
     'Fajr',
     'Dhuhr',
@@ -47,6 +53,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   bool? _notifGranted;
   bool _notifAsked = false;
   bool _finishing = false;
+  ({int bytes, bool exact})? _allSize;
+  bool _sizeLoading = false;
 
   @override
   void dispose() {
@@ -66,6 +74,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         await NotificationService.instance.requestNotificationPermission();
       } catch (_) {}
     }
+    appState.update(() => appState.downloadOfferSeen = true);
     appState.completeOnboarding();
     widget.onDone();
     // Best-effort refresh with the chosen settings (never blocks).
@@ -89,7 +98,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  bool get _canNext => switch (_step) {
+    0 => appState.languageChosen,
+    1 => appState.locationChosen,
+    _ => true,
+  };
+
   void _next() {
+    if (!_canNext) return;
     qubaHaptic();
     if (_step == _steps - 1) {
       unawaited(_finish(askNotifications: true));
@@ -100,8 +116,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _onPageChanged(int i) {
     setState(() => _step = i);
-    if (i != 2) unawaited(AdhanPreview.instance.stop());
-    if (i == 2 && _notifGranted == null) unawaited(_refreshNotif());
+    if (i != 3) unawaited(AdhanPreview.instance.stop());
+    if (i == 3 && _notifGranted == null) unawaited(_refreshNotif());
+    if (i == 2 && _allSize == null && !_sizeLoading) {
+      unawaited(_loadSize());
+    }
   }
 
   // ---------------------------------------------------------------- location
@@ -132,6 +151,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         appState.lng = pos.longitude;
         appState.locationName = 'My location (GPS)';
         appState.locationIsGps = true;
+        appState.locationChosen = true;
       });
       unawaited(_reschedule());
       unawaited(HomeWidgetService.update(appState));
@@ -151,6 +171,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       appState.lng = AppState.kabulLng;
       appState.locationName = 'Kabul (default)';
       appState.locationIsGps = false;
+      appState.locationChosen = true;
     });
     setState(() => _loc = _LocStatus.idle);
     unawaited(_reschedule());
@@ -236,10 +257,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   Expanded(
                     child: PageView(
                       controller: _pageController,
+                      physics: const NeverScrollableScrollPhysics(),
                       onPageChanged: _onPageChanged,
                       children: [
                         _languageStep(p),
                         _locationStep(p),
+                        _downloadStep(p),
                         _adhanStep(p),
                       ],
                     ),
@@ -248,7 +271,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: _finishing ? null : _next,
+                      onPressed: (_finishing || !_canNext) ? null : _next,
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
@@ -321,7 +344,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 48, maxWidth: 110),
             child: TextButton(
-              onPressed: _finishing ? null : () => unawaited(_finish()),
+              // Skip exists only on the Adhan step: language, location
+              // and the download offer must be answered explicitly.
+              onPressed: (_finishing || _step < _steps - 1)
+                  ? null
+                  : () => unawaited(_finish()),
               child: Text(
                 tr('onboard_skip'),
                 maxLines: 1,
@@ -499,9 +526,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _langTile(QubaPalette p, String lang) {
-    final selected = appState.lang == lang;
+    final selected = appState.languageChosen && appState.lang == lang;
     return GlassCard(
-      onTap: () => appState.update(() => appState.lang = lang),
+      onTap: () => appState.update(() {
+        appState.lang = lang;
+        appState.languageChosen = true;
+      }),
       radius: QubaRadius.md,
       borderColor: selected ? p.gold.withValues(alpha: 0.85) : null,
       tint: selected ? p.activeFill.withValues(alpha: 0.6) : null,
@@ -586,7 +616,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       const SizedBox(height: 16),
       _option(
         p,
-        selected: appState.locationIsGps,
+        selected: appState.locationChosen && appState.locationIsGps,
         icon: Icons.my_location_rounded,
         title: tr('onboard_location_gps'),
         subtitle: tr('onboard_location_gps_sub'),
@@ -604,11 +634,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
       _option(
         p,
-        selected: !appState.locationIsGps,
+        selected: appState.locationChosen &&
+            !appState.locationIsGps &&
+            appState.locationName == 'Kabul (default)',
         icon: Icons.location_city_rounded,
         title: tr('onboard_location_default'),
         subtitle: tr('onboard_location_default_sub'),
         onTap: locating ? () {} : _useKabul,
+      ),
+      _option(
+        p,
+        selected: appState.locationChosen &&
+            !appState.locationIsGps &&
+            appState.locationName != 'Kabul (default)',
+        icon: Icons.location_city_rounded,
+        title: tr('onboard_city'),
+        subtitle: appState.locationChosen &&
+                !appState.locationIsGps &&
+                appState.locationName != 'Kabul (default)'
+            ? appState.locationName
+            : null,
+        onTap: locating ? () {} : _pickCity,
       ),
       if (message != null)
         Padding(
@@ -630,7 +676,144 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ]);
   }
 
+  Future<void> _pickCity() async {
+    final city = await showModalBottomSheet<QubaCity>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) {
+        final p = QubaPalette.of(ctx);
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 16),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                child: Text(
+                  tr('onboard_city'),
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: p.ink,
+                  ),
+                ),
+              ),
+              for (final c in qubaCities)
+                ListTile(
+                  leading: Icon(Icons.place_rounded, color: p.emerald),
+                  title: Text(
+                    c.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => Navigator.of(ctx).pop(c),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    if (city == null || !mounted) return;
+    appState.update(() {
+      appState.lat = city.lat;
+      appState.lng = city.lng;
+      appState.locationName = city.name;
+      appState.locationIsGps = false;
+      appState.locationChosen = true;
+    });
+    unawaited(_reschedule());
+    unawaited(HomeWidgetService.update(appState));
+    _goTo(2);
+  }
+
   // ---------------------------------------------------------------- step 3
+
+  Future<void> _loadSize() async {
+    setState(() => _sizeLoading = true);
+    final size = await AudioService.instance.downloadAllSize();
+    if (mounted) {
+      setState(() {
+        _allSize = size;
+        _sizeLoading = false;
+      });
+    }
+  }
+
+  Widget _downloadStep(QubaPalette p) {
+    final size = _allSize;
+    return _stepScroll([
+      _hero(
+        p,
+        _iconMedallion(p, Icons.download_rounded),
+        tr('onboard_download_title'),
+        tr('onboard_download_body'),
+      ),
+      if (_sizeLoading)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 14),
+          child: LinearProgressIndicator(),
+        )
+      else if (size != null && size.bytes > 0)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text(
+            trf(
+              size.exact ? 'download_all_size' : 'download_all_size_approx',
+              {'size': formatBytes(size.bytes)},
+            ),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: p.ink,
+            ),
+          ),
+        ),
+      _option(
+        p,
+        selected: false,
+        icon: Icons.download_rounded,
+        title: tr('download_all'),
+        subtitle: tr('wifi_only_desc'),
+        onTap: () {
+          // Enqueue and move on: onboarding never waits on a
+          // multi-hundred-MB download. Wi-Fi-only default protects
+          // mobile data; the manager shows progress/pause/cancel.
+          unawaited(
+            AudioService.instance.downloadMany([
+              for (var i = 1; i <= 114; i++) i,
+            ]),
+          );
+          _goTo(3);
+        },
+      ),
+      _option(
+        p,
+        selected: false,
+        icon: Icons.playlist_add_check_rounded,
+        title: tr('choose_surahs'),
+        onTap: () {
+          unawaited(
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const DownloadsScreen(),
+              ),
+            ),
+          );
+        },
+      ),
+      _option(
+        p,
+        selected: false,
+        icon: Icons.schedule_rounded,
+        title: tr('later'),
+        onTap: () => _goTo(3),
+      ),
+    ]);
+  }
+
+  // ---------------------------------------------------------------- step 4
+
 
   Widget _adhanStep(QubaPalette p) {
     final playing = AdhanPreview.instance.playing.value;

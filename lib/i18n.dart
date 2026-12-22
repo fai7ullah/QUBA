@@ -4,6 +4,7 @@ import 'i18n_events.dart';
 import 'i18n_extra.dart';
 import 'i18n_feel.dart';
 import 'i18n_prayer_extras.dart';
+import 'i18n_round41.dart';
 import 'i18n_share_onboarding.dart';
 
 /// UI strings in English (default), Pashto, Dari/Farsi, Urdu and Arabic.
@@ -7839,6 +7840,7 @@ class QubaStrings {
     ...adhanScreenStrings,
     ...shareOnboardingStrings,
     ...eventsStrings,
+    ...round41Strings,
   };
 
   /// The full dictionary (test-visible; also used by tools that audit coverage).

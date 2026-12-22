@@ -38,6 +38,13 @@ class ExtrasScreen extends StatelessWidget {
   /// One entry per row; every row renders identically.
   static const _rows = [
     // Everyday Tools
+    (
+      QubaGlyph.live,
+      'live_haramain',
+      'live_haramain_desc',
+      Color(0xFFC9A45C),
+      'live_haramain',
+    ),
     (QubaGlyph.qibla, 'qibla', 'qibla_desc', Color(0xFF0B5F3B), 'qibla'),
     (QubaGlyph.tasbih, 'tasbih', 'tasbih_desc', Color(0xFFC9A45C), 'tasbih'),
     (QubaGlyph.duas, 'duas', 'duas_desc', Color(0xFFC9A45C), 'duas'),
@@ -113,13 +120,20 @@ class ExtrasScreen extends StatelessWidget {
       Color(0xFFC9A45C),
       'widget',
     ),
+    (
+      QubaGlyph.quran,
+      'downloads_title',
+      'downloads_desc',
+      Color(0xFF0B5F3B),
+      'downloads',
+    ),
   ];
 
   /// Row index ranges per section (into [_rows]).
   static const _sections = [
-    ('extras_everyday', 0, 13),
-    ('extras_study', 13, 17),
-    ('extras_more', 17, 19),
+    ('extras_everyday', 0, 14),
+    ('extras_study', 14, 18),
+    ('extras_more', 18, 21),
   ];
 
   @override

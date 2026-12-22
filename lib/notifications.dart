@@ -12,6 +12,7 @@ import 'prayer_calc.dart';
 import 'prayer_extras.dart';
 import 'prayer_native.dart';
 import 'prayer_service.dart';
+import 'quba_log.dart';
 import 'verse_of_day.dart';
 
 /// Result of a [NotificationService.scheduleAll] run. Scheduling never
@@ -128,7 +129,7 @@ class NotificationService {
       final info = await FlutterTimezone.getLocalTimezone();
       tz.setLocalLocation(tz.getLocation(info.identifier));
     } catch (e) {
-      debugPrint('QUBA tz fallback: $e');
+      qubaLog('QUBA tz fallback: $e');
       try {
         tz.setLocalLocation(tz.getLocation('Asia/Kabul'));
       } catch (_) {}
@@ -326,7 +327,7 @@ class NotificationService {
         ),
       );
     } catch (e) {
-      debugPrint('QUBA: channel ${sound.channelId} failed: $e');
+      qubaLog('QUBA: channel ${sound.channelId} failed: $e');
     }
   }
 
@@ -487,7 +488,7 @@ class NotificationService {
       exactAlarms: exactUsed,
     );
     lastResult = result;
-    debugPrint(
+    qubaLog(
       'QUBA: scheduled ${result.scheduled} prayer notifications '
       '(${result.failed} failed, exact=${result.exactAlarms})',
     );
@@ -581,7 +582,7 @@ class NotificationService {
         }
       }
     } catch (e) {
-      debugPrint('QUBA: azkar scheduling failed: $e');
+      qubaLog('QUBA: azkar scheduling failed: $e');
     }
   }
 
@@ -661,7 +662,7 @@ class NotificationService {
         } catch (_) {}
       }
     } catch (e) {
-      debugPrint('QUBA: verse-of-day scheduling failed: $e');
+      qubaLog('QUBA: verse-of-day scheduling failed: $e');
     }
   }
 
@@ -702,7 +703,7 @@ class NotificationService {
         } catch (_) {}
       }
     } catch (e) {
-      debugPrint('QUBA: goal reminder scheduling failed: $e');
+      qubaLog('QUBA: goal reminder scheduling failed: $e');
     }
   }
 
@@ -796,7 +797,7 @@ class NotificationService {
         }
       }
     } catch (e) {
-      debugPrint('QUBA: fasting scheduling failed: $e');
+      qubaLog('QUBA: fasting scheduling failed: $e');
     }
   }
 
@@ -869,7 +870,7 @@ class NotificationService {
         }
       }
     } catch (e) {
-      debugPrint('QUBA: pre-reminder scheduling failed: $e');
+      qubaLog('QUBA: pre-reminder scheduling failed: $e');
     }
   }
 
@@ -951,7 +952,7 @@ class NotificationService {
         if (week > 4) break;
       }
     } catch (e) {
-      debugPrint('QUBA: Friday scheduling failed: $e');
+      qubaLog('QUBA: Friday scheduling failed: $e');
     }
   }
 
@@ -978,7 +979,7 @@ class NotificationService {
         state.autoSilentMode,
       );
     } catch (e) {
-      debugPrint('QUBA: auto-silent scheduling failed: $e');
+      qubaLog('QUBA: auto-silent scheduling failed: $e');
     }
   }
 
@@ -1037,7 +1038,7 @@ class NotificationService {
         channelDesc: tr('countdown_channel_desc'),
       );
     } catch (e) {
-      debugPrint('QUBA: countdown scheduling failed: $e');
+      qubaLog('QUBA: countdown scheduling failed: $e');
     }
   }
 

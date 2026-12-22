@@ -11,6 +11,8 @@ import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import android.content.pm.PackageManager
+import java.security.MessageDigest
 
 class MainActivity : FlutterActivity() {
     /** Adhan voice preview (Settings). Separate from the Quran player. */
@@ -136,6 +138,15 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+        // Security hardening (2026-12-22): report this install's signing
+        // certificate SHA-256 so Dart can warn if the APK was modified
+        // and re-signed by someone else.
+        MethodChannel(messenger, "quba/security").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "signingCertSha256" -> result.success(signingCertSha256())
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "quba/power")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -211,6 +222,31 @@ class MainActivity : FlutterActivity() {
     override fun onDestroy() {
         stopPreview()
         super.onDestroy()
+    }
+
+    private fun signingCertSha256(): String? {
+        return try {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                packageManager.getPackageInfo(
+                    packageName, PackageManager.GET_SIGNING_CERTIFICATES
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getPackageInfo(
+                    packageName, PackageManager.GET_SIGNATURES
+                )
+            }
+            val certs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                info.signingInfo?.apkContentsSigners
+            } else {
+                @Suppress("DEPRECATION") info.signatures
+            }
+            val first = certs?.firstOrNull() ?: return null
+            MessageDigest.getInstance("SHA-256").digest(first.toByteArray())
+                .joinToString("") { "%02x".format(it) }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun isIgnoring(): Boolean {
