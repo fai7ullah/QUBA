@@ -44,6 +44,13 @@ android {
             storeFile = file("debug.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
+            // Install-compatibility fix (2026-12-23, build-44): sign with
+            // v1 + v2 + v3 schemes (same stable key/cert as build-42/43,
+            // which were v2-only). Broader scheme coverage for OEM
+            // package installers; update-over-install unchanged.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
             keyPassword = "android"
         }
     }
