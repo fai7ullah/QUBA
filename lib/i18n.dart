@@ -4643,7 +4643,7 @@ class QubaStrings {
       'ar': "مرحباً بك في قُبا",
     },
     "onboard_welcome_body": {
-      'en': "Your Quran, prayer times and Athan — all in one place, working fully offline.",
+      'en': "Quran, prayer and Athan — beautiful, offline, always with you.",
       'ps': "ستاسو قرآن، د لمانځه وختونه او اذان — ټول په یو ځای کې، په بشپړ ډول له انټرنېټ پرته کار کوي.",
       'fa': "قرآن، اوقات نماز و اذان شما — همه در یک جا، کاملاً آفلاین کار می‌کند.",
       'ur': "آپ کا قرآن، نماز کے اوقات اور اذان — سب ایک جگہ، مکمل طور پر آف لائن کام کرتا ہے۔",
