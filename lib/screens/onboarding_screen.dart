@@ -15,10 +15,10 @@ import '../theme.dart';
 import '../widgets.dart';
 
 /// First-run onboarding (2026-12-22): four steps. (1) language and
-/// (2) location are MANDATORY explicit choices on every fresh
-/// install (owner's order) — no Skip, no swipe-past, Next stays
-/// disabled until the user taps a choice, and the whole app turns
-/// to the chosen language immediately. (3) offline-download offer
+/// (2) location: Next stays disabled until the user taps a choice,
+/// and the whole app turns to the chosen language immediately.
+/// Skip works on every step (owner fix 2026-12-27) and keeps the
+/// current defaults. (3) offline-download offer
 /// (Download all with real size / Choose surahs / Later).
 /// (4) Adhan voice + notification permission (skippable).
 ///
@@ -103,6 +103,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     1 => appState.locationChosen,
     _ => true,
   };
+
+  /// Skip from any step: accept the current defaults for anything
+  /// not chosen yet, then finish without a notification dialog.
+  void _skip() {
+    qubaHaptic();
+    appState.update(() {
+      appState.languageChosen = true;
+      appState.locationChosen = true;
+    });
+    unawaited(_finish());
+  }
 
   void _next() {
     if (!_canNext) return;
@@ -344,11 +355,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 48, maxWidth: 110),
             child: TextButton(
-              // Skip exists only on the Adhan step: language, location
-              // and the download offer must be answered explicitly.
-              onPressed: (_finishing || _step < _steps - 1)
-                  ? null
-                  : () => unawaited(_finish()),
+              // Skip works on every step (owner report 2026-12-27:
+              // the button showed but did nothing before the last
+              // step). Skipping keeps the current defaults — the
+              // language on screen and the saved/default location —
+              // and finishes onboarding; both stay changeable in
+              // Settings.
+              onPressed: _finishing ? null : _skip,
               child: Text(
                 tr('onboard_skip'),
                 maxLines: 1,
