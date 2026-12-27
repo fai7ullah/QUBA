@@ -177,8 +177,8 @@ class QubaPalette {
     bgBottom: Color(0xFFF4EADB),
     cardFill: QubaColors.creamCard,
     cardBorder: QubaColors.creamBorder,
-    glassTop: Color(0xEBFFFFFF),
-    glassBottom: Color(0xD9FFFDF8),
+    glassTop: Color(0xD6FFFFFF),
+    glassBottom: Color(0xB8FFF6E8),
     glassBorder: Color(0x99C9A45C), // gold @ 60%
     glassHighlight: Color(0xFFFFFFFF),
     ink: QubaColors.inkText,
@@ -205,8 +205,8 @@ class QubaPalette {
     bgBottom: QubaColors.nightBgBottom,
     cardFill: QubaColors.nightCard,
     cardBorder: QubaColors.nightBorder,
-    glassTop: Color(0xD90A2018),
-    glassBottom: Color(0xCC05120C),
+    glassTop: Color(0xC2143629),
+    glassBottom: Color(0xB305120C),
     glassBorder: Color(0x66C9A45C), // gold @ 40%
     glassHighlight: Color(0x26FFF3D6),
     ink: QubaColors.nightText,
@@ -396,6 +396,77 @@ class QubaGoldBorderPainter extends CustomPainter {
       old.radius != radius ||
       old.width != width ||
       old.textured != textured;
+}
+
+/// Liquid-glass specular layer (owner order 2026-12-27: extra
+/// premium liquid glass, same emerald/gold/cream colours).
+///
+/// Painted inside the surface bounds, above the fill and below the
+/// content edge: a diagonal light sheen from the top-start corner,
+/// a bright rim light along the top edge that fades down the sides
+/// (the refraction cue), and a soft gold bounce along the bottom.
+/// Static paint only — no blur, no animation — so scrolling stays
+/// cheap on ordinary phones, and trust-critical content (prayer
+/// times, verse text) never moves.
+class QubaLiquidGlassPainter extends CustomPainter {
+  const QubaLiquidGlassPainter({required this.dark, required this.radius});
+  final bool dark;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = Offset.zero & size;
+    final r = math.min(radius, math.min(size.width, size.height) / 2);
+    final clip = RRect.fromRectAndRadius(rect, Radius.circular(r));
+    canvas.save();
+    canvas.clipRRect(clip);
+    // Diagonal sheen: light entering from the top-start corner.
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            (dark ? QubaColors.champagne : Colors.white)
+                .withValues(alpha: dark ? 0.14 : 0.38),
+            (dark ? QubaColors.champagne : Colors.white)
+                .withValues(alpha: 0),
+            QubaColors.gold.withValues(alpha: dark ? 0.07 : 0.05),
+          ],
+          stops: const [0, 0.42, 1],
+        ).createShader(rect),
+    );
+    // Rim light: bright top edge fading down both sides.
+    final rim = RRect.fromRectAndRadius(
+      rect.deflate(0.75),
+      Radius.circular(math.max(0, r - 0.75)),
+    );
+    canvas.drawRRect(
+      rim,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            (dark ? QubaColors.champagne : Colors.white)
+                .withValues(alpha: dark ? 0.55 : 0.9),
+            (dark ? QubaColors.champagne : Colors.white)
+                .withValues(alpha: 0.04),
+            QubaColors.gold.withValues(alpha: dark ? 0.28 : 0.18),
+          ],
+          stops: const [0, 0.45, 1],
+        ).createShader(rect),
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant QubaLiquidGlassPainter old) =>
+      old.dark != dark || old.radius != radius;
 }
 
 /// Typography scale. Sizes are fixed steps so hierarchy reads the same
