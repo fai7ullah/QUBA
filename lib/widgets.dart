@@ -301,6 +301,15 @@ class GlassCard extends StatelessWidget {
     // made scrolling and page changes lag on mid-range phones, so the
     // glass look now comes from the translucent fill alone. [blur] is
     // kept for API compatibility and ignored.
+    // Liquid-glass specular layer over the fill (static paint,
+    // same colours; content and taps are untouched underneath).
+    surface = CustomPaint(
+      foregroundPainter: QubaLiquidGlassPainter(
+        dark: p.dark,
+        radius: radius,
+      ),
+      child: surface,
+    );
     if (borderColor == null) {
       surface = QubaGoldBorder(radius: radius, child: surface);
     }
