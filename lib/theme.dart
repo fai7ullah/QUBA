@@ -170,30 +170,30 @@ class QubaPalette {
   final Color onEmerald;
 
   static const lightPalette = QubaPalette(
-    dark: false,
-    bg: QubaColors.creamBg,
-    bgSecondary: QubaColors.creamSecondary,
-    bgTop: Color(0xFFFCF8F2),
-    bgBottom: Color(0xFFF4EADB),
-    cardFill: QubaColors.creamCard,
-    cardBorder: QubaColors.creamBorder,
-    glassTop: Color(0xD6FFFFFF),
-    glassBottom: Color(0xB8FFF6E8),
-    glassBorder: Color(0x99C9A45C), // gold @ 60%
-    glassHighlight: Color(0xFFFFFFFF),
-    ink: QubaColors.inkText,
-    muted: QubaColors.inkMuted,
-    emerald: QubaColors.emerald,
-    emeraldDeep: QubaColors.emerald,
+    dark: true,
+    bg: Color(0xFF041A12),
+    bgSecondary: Color(0xFF06231A),
+    bgTop: Color(0xFF02120B),
+    bgBottom: Color(0xFF07301F),
+    cardFill: Color(0xFF0A2E20),
+    cardBorder: Color(0x99C9A45C),
+    glassTop: Color(0xE61A4A36),
+    glassBottom: Color(0xD9041A12),
+    glassBorder: Color(0xB3C9A45C),
+    glassHighlight: Color(0xFFFFF3D6),
+    ink: Color(0xFFF8EFDA),
+    muted: Color(0xFFD8C9A6),
+    emerald: Color(0xFF4CC38A),
+    emeraldDeep: Color(0xFFE6CB8E),
     gold: QubaColors.gold,
     champagne: QubaColors.champagne,
-    accent: QubaColors.emerald,
-    activeFill: QubaColors.mintActive,
-    activeText: QubaColors.mintActiveText,
-    pattern: Color(0x14C9A45C),
-    shadow: Color(0x1F075B43),
-    glowA: Color(0x2E7FC9A2),
-    glowB: Color(0x33E6CB8E),
+    accent: Color(0xFFE6CB8E),
+    activeFill: Color(0x40C9A45C),
+    activeText: Color(0xFFF0D592),
+    pattern: Color(0x1FC9A45C),
+    shadow: Color(0xB3000000),
+    glowA: Color(0x40C9A45C),
+    glowB: Color(0x401F8A5E),
     onEmerald: Colors.white,
   );
 
@@ -205,10 +205,10 @@ class QubaPalette {
     bgBottom: QubaColors.nightBgBottom,
     cardFill: QubaColors.nightCard,
     cardBorder: QubaColors.nightBorder,
-    glassTop: Color(0xC2143629),
-    glassBottom: Color(0xB305120C),
-    glassBorder: Color(0x66C9A45C), // gold @ 40%
-    glassHighlight: Color(0x26FFF3D6),
+    glassTop: Color(0xE6123D2C),
+    glassBottom: Color(0xE6020E08),
+    glassBorder: Color(0x99C9A45C), // gold @ 60%
+    glassHighlight: Color(0xFFFFF3D6),
     ink: QubaColors.nightText,
     muted: QubaColors.nightMuted,
     emerald: QubaColors.emeraldBright,
@@ -430,10 +430,10 @@ class QubaLiquidGlassPainter extends CustomPainter {
           end: Alignment.bottomRight,
           colors: [
             (dark ? QubaColors.champagne : Colors.white)
-                .withValues(alpha: dark ? 0.14 : 0.38),
+                .withValues(alpha: 0.30),
             (dark ? QubaColors.champagne : Colors.white)
                 .withValues(alpha: 0),
-            QubaColors.gold.withValues(alpha: dark ? 0.07 : 0.05),
+            QubaColors.gold.withValues(alpha: 0.16),
           ],
           stops: const [0, 0.42, 1],
         ).createShader(rect),
@@ -453,10 +453,10 @@ class QubaLiquidGlassPainter extends CustomPainter {
           end: Alignment.bottomCenter,
           colors: [
             (dark ? QubaColors.champagne : Colors.white)
-                .withValues(alpha: dark ? 0.55 : 0.9),
+                .withValues(alpha: 0.85),
             (dark ? QubaColors.champagne : Colors.white)
                 .withValues(alpha: 0.04),
-            QubaColors.gold.withValues(alpha: dark ? 0.28 : 0.18),
+            QubaColors.gold.withValues(alpha: 0.45),
           ],
           stops: const [0, 0.45, 1],
         ).createShader(rect),
@@ -753,7 +753,7 @@ ThemeData _qubaTheme(bool dark, {bool rtlUi = false}) {
       outlineVariant: border,
       onPrimary: Colors.white,
     ),
-    scaffoldBackgroundColor: dark ? QubaColors.nightBg : QubaColors.creamBg,
+    scaffoldBackgroundColor: dark ? QubaColors.nightBg : const Color(0xFF041A12),
     fontFamily: bodyFont,
     fontFamilyFallback: rtlUi ? const [QubaFonts.sans] : null,
     splashFactory: InkSparkle.splashFactory,
@@ -896,7 +896,7 @@ ThemeData _qubaTheme(bool dark, {bool rtlUi = false}) {
 /// headings) uses Noto Naskh Arabic. Otherwise body text stays sans
 /// and headings use Cormorant Garamond.
 ThemeData qubaLightTheme({bool rtlUi = false}) =>
-    _qubaTheme(false, rtlUi: rtlUi);
+    _qubaTheme(true, rtlUi: rtlUi); // owner 2026-12-27: darker = premium, both modes deep emerald
 
 ThemeData qubaDarkTheme({bool rtlUi = false}) => _qubaTheme(true, rtlUi: rtlUi);
 
