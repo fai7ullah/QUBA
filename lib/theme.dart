@@ -170,30 +170,30 @@ class QubaPalette {
   final Color onEmerald;
 
   static const lightPalette = QubaPalette(
-    dark: true,
-    bg: Color(0xFF041A12),
-    bgSecondary: Color(0xFF06231A),
-    bgTop: Color(0xFF02120B),
-    bgBottom: Color(0xFF07301F),
-    cardFill: Color(0xFF0A2E20),
-    cardBorder: Color(0x99C9A45C),
-    glassTop: Color(0xE61A4A36),
-    glassBottom: Color(0xD9041A12),
-    glassBorder: Color(0xB3C9A45C),
-    glassHighlight: Color(0xFFFFF3D6),
-    ink: Color(0xFFF8EFDA),
-    muted: Color(0xFFD8C9A6),
-    emerald: Color(0xFF4CC38A),
-    emeraldDeep: Color(0xFFE6CB8E),
+    dark: false,
+    bg: QubaColors.creamBg,
+    bgSecondary: QubaColors.creamSecondary,
+    bgTop: Color(0xFFFCF8F2),
+    bgBottom: Color(0xFFF4EADB),
+    cardFill: QubaColors.creamCard,
+    cardBorder: QubaColors.creamBorder,
+    glassTop: Color(0xEBFFFFFF),
+    glassBottom: Color(0xD9FFFDF8),
+    glassBorder: Color(0x99C9A45C), // gold @ 60%
+    glassHighlight: Color(0xFFFFFFFF),
+    ink: QubaColors.inkText,
+    muted: QubaColors.inkMuted,
+    emerald: QubaColors.emerald,
+    emeraldDeep: QubaColors.emerald,
     gold: QubaColors.gold,
     champagne: QubaColors.champagne,
-    accent: Color(0xFFE6CB8E),
-    activeFill: Color(0x40C9A45C),
-    activeText: Color(0xFFF0D592),
-    pattern: Color(0x1FC9A45C),
-    shadow: Color(0xB3000000),
-    glowA: Color(0x40C9A45C),
-    glowB: Color(0x401F8A5E),
+    accent: QubaColors.emerald,
+    activeFill: QubaColors.mintActive,
+    activeText: QubaColors.mintActiveText,
+    pattern: Color(0x14C9A45C),
+    shadow: Color(0x1F075B43),
+    glowA: Color(0x2E7FC9A2),
+    glowB: Color(0x33E6CB8E),
     onEmerald: Colors.white,
   );
 
@@ -205,10 +205,10 @@ class QubaPalette {
     bgBottom: QubaColors.nightBgBottom,
     cardFill: QubaColors.nightCard,
     cardBorder: QubaColors.nightBorder,
-    glassTop: Color(0xE6123D2C),
-    glassBottom: Color(0xE6020E08),
-    glassBorder: Color(0x99C9A45C), // gold @ 60%
-    glassHighlight: Color(0xFFFFF3D6),
+    glassTop: Color(0xD90A2018),
+    glassBottom: Color(0xCC05120C),
+    glassBorder: Color(0x66C9A45C), // gold @ 40%
+    glassHighlight: Color(0x26FFF3D6),
     ink: QubaColors.nightText,
     muted: QubaColors.nightMuted,
     emerald: QubaColors.emeraldBright,
@@ -396,77 +396,6 @@ class QubaGoldBorderPainter extends CustomPainter {
       old.radius != radius ||
       old.width != width ||
       old.textured != textured;
-}
-
-/// Liquid-glass specular layer (owner order 2026-12-27: extra
-/// premium liquid glass, same emerald/gold/cream colours).
-///
-/// Painted inside the surface bounds, above the fill and below the
-/// content edge: a diagonal light sheen from the top-start corner,
-/// a bright rim light along the top edge that fades down the sides
-/// (the refraction cue), and a soft gold bounce along the bottom.
-/// Static paint only — no blur, no animation — so scrolling stays
-/// cheap on ordinary phones, and trust-critical content (prayer
-/// times, verse text) never moves.
-class QubaLiquidGlassPainter extends CustomPainter {
-  const QubaLiquidGlassPainter({required this.dark, required this.radius});
-  final bool dark;
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    final rect = Offset.zero & size;
-    final r = math.min(radius, math.min(size.width, size.height) / 2);
-    final clip = RRect.fromRectAndRadius(rect, Radius.circular(r));
-    canvas.save();
-    canvas.clipRRect(clip);
-    // Diagonal sheen: light entering from the top-start corner.
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            (dark ? QubaColors.champagne : Colors.white)
-                .withValues(alpha: 0.30),
-            (dark ? QubaColors.champagne : Colors.white)
-                .withValues(alpha: 0),
-            QubaColors.gold.withValues(alpha: 0.16),
-          ],
-          stops: const [0, 0.42, 1],
-        ).createShader(rect),
-    );
-    // Rim light: bright top edge fading down both sides.
-    final rim = RRect.fromRectAndRadius(
-      rect.deflate(0.75),
-      Radius.circular(math.max(0, r - 0.75)),
-    );
-    canvas.drawRRect(
-      rim,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            (dark ? QubaColors.champagne : Colors.white)
-                .withValues(alpha: 0.85),
-            (dark ? QubaColors.champagne : Colors.white)
-                .withValues(alpha: 0.04),
-            QubaColors.gold.withValues(alpha: 0.45),
-          ],
-          stops: const [0, 0.45, 1],
-        ).createShader(rect),
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant QubaLiquidGlassPainter old) =>
-      old.dark != dark || old.radius != radius;
 }
 
 /// Typography scale. Sizes are fixed steps so hierarchy reads the same
@@ -753,7 +682,7 @@ ThemeData _qubaTheme(bool dark, {bool rtlUi = false}) {
       outlineVariant: border,
       onPrimary: Colors.white,
     ),
-    scaffoldBackgroundColor: dark ? QubaColors.nightBg : const Color(0xFF041A12),
+    scaffoldBackgroundColor: dark ? QubaColors.nightBg : QubaColors.creamBg,
     fontFamily: bodyFont,
     fontFamilyFallback: rtlUi ? const [QubaFonts.sans] : null,
     splashFactory: InkSparkle.splashFactory,
@@ -896,7 +825,7 @@ ThemeData _qubaTheme(bool dark, {bool rtlUi = false}) {
 /// headings) uses Noto Naskh Arabic. Otherwise body text stays sans
 /// and headings use Cormorant Garamond.
 ThemeData qubaLightTheme({bool rtlUi = false}) =>
-    _qubaTheme(true, rtlUi: rtlUi); // owner 2026-12-27: darker = premium, both modes deep emerald
+    _qubaTheme(false, rtlUi: rtlUi);
 
 ThemeData qubaDarkTheme({bool rtlUi = false}) => _qubaTheme(true, rtlUi: rtlUi);
 
