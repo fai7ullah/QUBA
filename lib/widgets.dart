@@ -301,15 +301,6 @@ class GlassCard extends StatelessWidget {
     // made scrolling and page changes lag on mid-range phones, so the
     // glass look now comes from the translucent fill alone. [blur] is
     // kept for API compatibility and ignored.
-    // Liquid-glass specular layer over the fill (static paint,
-    // same colours; content and taps are untouched underneath).
-    surface = CustomPaint(
-      foregroundPainter: QubaLiquidGlassPainter(
-        dark: p.dark,
-        radius: radius,
-      ),
-      child: surface,
-    );
     if (borderColor == null) {
       surface = QubaGoldBorder(radius: radius, child: surface);
     }
@@ -368,57 +359,22 @@ class GoldMedallionIcon extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        // 3D sphere shading (owner 2026-12-27): radial light from
-        // the top-start, same emerald/gold colours, soft shadow.
-        gradient: RadialGradient(
-          center: const Alignment(-0.45, -0.5),
-          radius: 1.15,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
           colors: p.dark
-              ? [
-                  p.gold.withValues(alpha: 0.34),
-                  p.gold.withValues(alpha: 0.14),
-                  p.gold.withValues(alpha: 0.04),
-                ]
-              : const [
-                  Color(0xFFFFFFFF),
-                  QubaColors.mintActive,
-                  Color(0xFFEAD9B8),
-                ],
-          stops: const [0, 0.55, 1],
+              ? [p.gold.withValues(alpha: 0.18), p.gold.withValues(alpha: 0.06)]
+              : [QubaColors.mintActive, const Color(0xFFF4EBDB)],
         ),
         border: Border.all(
-          color: p.gold.withValues(alpha: p.dark ? 0.65 : 0.7),
+          color: p.gold.withValues(alpha: p.dark ? 0.55 : 0.6),
           width: 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: p.shadow,
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned(
-            top: size * 0.10,
-            left: size * 0.16,
-            child: Container(
-              width: size * 0.34,
-              height: size * 0.16,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(size),
-                color: Colors.white.withValues(alpha: p.dark ? 0.22 : 0.75),
-              ),
-            ),
-          ),
-          Center(
-            child: glyph != null
-                ? QubaIcon(glyph!, size: iconSize, color: p.accent)
-                : Icon(icon, size: iconSize * 0.92, color: p.accent),
-          ),
-        ],
+      child: Center(
+        child: glyph != null
+            ? QubaIcon(glyph!, size: iconSize, color: p.accent)
+            : Icon(icon, size: iconSize * 0.92, color: p.accent),
       ),
     );
   }
