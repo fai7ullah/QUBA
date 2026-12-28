@@ -174,19 +174,17 @@ class ExtrasScreen extends StatelessWidget {
             ],
           ),
         ),
-        for (var si = 0; si < _sections.length; si++) ...[
+        for (final s in _sections) ...[
           const SizedBox(height: 22),
-          SectionLabel(tr(_sections[si].$1)),
+          SectionLabel(tr(s.$1)),
           const SizedBox(height: 8),
-          QubaEntrance(
-            index: si,
-            child: GlassCard(
+          GlassCard(
             radius: 22,
             padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
             child: Column(
               children: [
-                for (var i = _sections[si].$2; i < _sections[si].$3; i++) ...[
-                  if (i > _sections[si].$2)
+                for (var i = s.$2; i < s.$3; i++) ...[
+                  if (i > s.$2)
                     Divider(
                       height: 1,
                       thickness: 1,
@@ -195,7 +193,6 @@ class ExtrasScreen extends StatelessWidget {
                   _row(context, _rows[i]),
                 ],
               ],
-            ),
             ),
           ),
         ],
