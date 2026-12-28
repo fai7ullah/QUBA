@@ -412,8 +412,8 @@ class _GoldenNavBar extends StatelessWidget {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: p.dark
-                          ? const [Color(0xE6123629), Color(0xE60A2219)]
-                          : const [Color(0xE6FFFFFF), Color(0xD9FFFBF4)],
+                          ? const [Color(0xF2123629), Color(0xF70A2219)]
+                          : const [Color(0xF7FFFFFF), Color(0xF2FFFBF4)],
                     ),
                     border: Border.all(color: p.glassBorder, width: 1),
                   ),
