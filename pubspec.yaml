@@ -1,7 +1,7 @@
 name: quba
-description: "QUBA — Quran, prayer and Athan. Beautiful, offline, always with you."
+description: "QUBA — Quran, prayer times and Athan. Offline-first Islamic companion."
 publish_to: 'none'
-version: 1.4.5+38
+version: 1.4.6+39
 
 environment:
   sdk: ^3.13.7
