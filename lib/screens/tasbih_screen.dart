@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -35,7 +33,6 @@ class _TasbihScreenState extends State<TasbihScreen> {
 
   int _selected = 0;
   int _sessionCount = 0;
-  bool _pressed = false;
 
   void _tap() {
     final target = appState.tasbihTarget;
@@ -152,32 +149,21 @@ class _TasbihScreenState extends State<TasbihScreen> {
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          // 3D bead ring: 33 polished beads, lit gold
-                          // as the count advances (owner 2026-12-27).
                           SizedBox(
-                            width: 276,
-                            height: 276,
-                            child: CustomPaint(
-                              painter: _BeadRingPainter(
-                                progress: progress,
-                                reached: reached,
-                                dark: p.dark,
+                            width: 264,
+                            height: 264,
+                            child: CircularProgressIndicator(
+                              value: progress,
+                              strokeWidth: 10,
+                              backgroundColor: p.cardBorder,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                reached ? p.gold : p.accent,
                               ),
                             ),
                           ),
                           GestureDetector(
                             onTap: _tap,
-                            onTapDown: (_) =>
-                                setState(() => _pressed = true),
-                            onTapUp: (_) =>
-                                setState(() => _pressed = false),
-                            onTapCancel: () =>
-                                setState(() => _pressed = false),
-                            child: AnimatedScale(
-                              scale: _pressed ? 0.96 : 1,
-                              duration: const Duration(milliseconds: 140),
-                              curve: Curves.easeOutBack,
-                              child: Container(
+                            child: Container(
                               width: 232,
                               height: 232,
                               decoration: BoxDecoration(
@@ -233,7 +219,6 @@ class _TasbihScreenState extends State<TasbihScreen> {
                                     ),
                                   ),
                                 ],
-                              ),
                               ),
                             ),
                           ),
@@ -348,77 +333,4 @@ class _TasbihScreenState extends State<TasbihScreen> {
       ),
     );
   }
-}
-
-/// 33 polished 3D beads on a ring. Each bead is a radial-gradient
-/// sphere with a specular highlight; beads light up gold as the
-/// count advances toward the target. Static paint per count —
-/// no animation loop, cheap on ordinary phones.
-class _BeadRingPainter extends CustomPainter {
-  const _BeadRingPainter({
-    required this.progress,
-    required this.reached,
-    required this.dark,
-  });
-  final double progress;
-  final bool reached;
-  final bool dark;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const beads = 33;
-    final center = Offset(size.width / 2, size.height / 2);
-    final ringR = size.width / 2 - 14;
-    final lit = (progress * beads).round();
-    for (var i = 0; i < beads; i++) {
-      final a = -math.pi / 2 + i * 2 * math.pi / beads;
-      final c = center + Offset(math.cos(a) * ringR, math.sin(a) * ringR);
-      final isLit = reached || i < lit;
-      final isNext = !reached && i == lit;
-      final r = isNext ? 10.5 : 8.5;
-      // Soft shadow under the bead.
-      canvas.drawCircle(
-        c + const Offset(0, 2.5),
-        r,
-        Paint()..color = Colors.black.withValues(alpha: dark ? 0.45 : 0.18),
-      );
-      // Sphere body.
-      final body = isLit
-          ? const [Color(0xFFF6E3B4), Color(0xFFC9A45C), Color(0xFF8F6E2E)]
-          : dark
-          ? const [Color(0xFF2A5A45), Color(0xFF123A2D), Color(0xFF081D15)]
-          : const [Color(0xFFDCEFE4), Color(0xFF9CC8B2), Color(0xFF5E9478)];
-      canvas.drawCircle(
-        c,
-        r,
-        Paint()
-          ..shader = RadialGradient(
-            center: const Alignment(-0.45, -0.5),
-            radius: 1.1,
-            colors: body,
-            stops: const [0, 0.55, 1],
-          ).createShader(Rect.fromCircle(center: c, radius: r)),
-      );
-      // Specular highlight.
-      canvas.drawCircle(
-        c + Offset(-r * 0.38, -r * 0.42),
-        r * 0.30,
-        Paint()..color = Colors.white.withValues(alpha: isLit ? 0.85 : 0.55),
-      );
-      if (isNext) {
-        canvas.drawCircle(
-          c,
-          r + 2.5,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.6
-            ..color = QubaColors.gold.withValues(alpha: 0.9),
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _BeadRingPainter old) =>
-      old.progress != progress || old.reached != reached || old.dark != dark;
 }
