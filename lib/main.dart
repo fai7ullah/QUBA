@@ -27,6 +27,7 @@ import 'screens/extras_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/khatma_screen.dart';
 import 'screens/live_haramain_screen.dart';
+import 'screens/moon_weather_screen.dart';
 import 'screens/mosques_screen.dart';
 import 'screens/mushaf_screen.dart';
 import 'screens/names_screen.dart';
@@ -286,6 +287,8 @@ class _ShellState extends State<Shell> {
         return const AdhanSettingsScreen();
       case 'live_haramain':
         return const LiveHaramainScreen();
+      case 'moon_weather':
+        return const MoonWeatherScreen();
       case 'downloads':
         return const DownloadsScreen();
       default:

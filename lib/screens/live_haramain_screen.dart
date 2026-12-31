@@ -7,6 +7,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../analytics.dart';
 import '../audio.dart';
 import '../i18n.dart';
+import '../live_data.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
@@ -56,6 +57,7 @@ referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>''';
 class _LiveHaramainScreenState extends State<LiveHaramainScreen> {
   int _tab = 0; // 0 Makkah, 1 Madinah
   bool? _online;
+  String? _officialTitle; // YouTube oEmbed title of the broadcast
   WebViewController? _controller;
 
   String get _channelId => _tab == 0
@@ -67,6 +69,7 @@ class _LiveHaramainScreenState extends State<LiveHaramainScreen> {
     super.initState();
     unawaited(Analytics.instance.log('live_haramain_open'));
     unawaited(_checkOnline());
+    unawaited(_fetchTitle());
   }
 
   Future<void> _checkOnline() async {
@@ -89,8 +92,23 @@ class _LiveHaramainScreenState extends State<LiveHaramainScreen> {
 
   void _switchTab(int tab) {
     if (tab == _tab) return;
-    setState(() => _tab = tab);
+    setState(() {
+      _tab = tab;
+      _officialTitle = null;
+    });
     if (_online == true) _loadPlayer();
+    unawaited(_fetchTitle());
+  }
+
+  /// Official broadcast title via YouTube oEmbed (no API key).
+  /// Best-effort: the localized subtitle shows until/if it arrives.
+  Future<void> _fetchTitle() async {
+    final channel = _channelId;
+    final title = await LiveData.fetchYouTubeTitle(
+      LiveHaramainScreen.watchUrl(channel),
+    );
+    if (!mounted || title == null || channel != _channelId) return;
+    setState(() => _officialTitle = title);
   }
 
   Future<void> _openYouTube() async {
@@ -137,7 +155,7 @@ class _LiveHaramainScreenState extends State<LiveHaramainScreen> {
                     ),
                     const SizedBox(height: 14),
                     Text(
-                      tr(_tab == 0 ? 'live_makkah_sub' : 'live_madinah_sub'),
+                      _officialTitle ?? tr(_tab == 0 ? 'live_makkah_sub' : 'live_madinah_sub'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

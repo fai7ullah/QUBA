@@ -4,14 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../i18n.dart';
+import '../live_data.dart';
 import '../theme.dart';
 import '../feel.dart';
 import '../widgets.dart';
 import '../zakat/zakat.dart';
 
 /// Zakat calculator: cash, gold, silver, business goods and money owed
-/// to the user, minus debts due now; nisab on gold (87.48 g) or silver
-/// (612.36 g); zakat at 2.5% when nisab is met. Works in any of the
+/// to the user, minus debts due now; nisab on gold (85 g) or silver
+/// (595 g), owner's choice, with live spot prices on request; zakat at 2.5% when nisab is met. Works in any of the
 /// currencies in [zakatCurrencies] — the user types amounts and metal
 /// prices in that currency, so no exchange rates are involved. Inputs
 /// are saved on every change ([ZakatStore]).
@@ -48,6 +49,9 @@ double parseZakatNumber(String raw) {
 class _ZakatScreenState extends State<ZakatScreen> {
   ZakatInputs? _in;
   Timer? _saveTimer;
+  bool _liveLoading = false;
+  String? _liveStatus; // i18n key or formatted done text
+  bool _liveFailed = false;
 
   final _cash = TextEditingController();
   final _gold = TextEditingController();
@@ -145,6 +149,50 @@ class _ZakatScreenState extends State<ZakatScreen> {
       final i = _in;
       if (i != null) ZakatStore.save(i);
     });
+  }
+
+  /// Live spot prices (2026-12-31): gold-api.com XAU/XAG converted
+  /// with open.er-api.com rates into the chosen currency. Manual
+  /// typing always overrides afterwards.
+  Future<void> _fetchLivePrices() async {
+    final i = _in;
+    if (i == null || _liveLoading) return;
+    setState(() {
+      _liveLoading = true;
+      _liveStatus = null;
+      _liveFailed = false;
+    });
+    final prices = await LiveData.fetchMetalPrices();
+    if (!mounted) return;
+    if (prices == null) {
+      setState(() {
+        _liveLoading = false;
+        _liveFailed = true;
+        _liveStatus = tr('zakat_live_failed');
+      });
+      return;
+    }
+    final rate = i.cur.usdRate;
+    setState(() {
+      _liveLoading = false;
+      i.setPrices(
+        gold: _roundPrice(prices.goldPerGram(i.currency, rate)),
+        silver: _roundPrice(prices.silverPerGram(i.currency, rate)),
+      );
+      _fillPrices();
+      final d = prices.fetchedAt;
+      _liveStatus = trf('zakat_live_done', {
+        'date':
+            '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}',
+      });
+    });
+    _saveSoon();
+  }
+
+  static double _roundPrice(double v) {
+    if (v >= 1000) return v.roundToDouble();
+    if (v >= 10) return (v * 10).roundToDouble() / 10;
+    return (v * 1000).roundToDouble() / 1000;
   }
 
   void _resetPrices() {
@@ -352,6 +400,32 @@ class _ZakatScreenState extends State<ZakatScreen> {
               _pricesChanged,
               last: true,
             ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _liveLoading ? null : _fetchLivePrices,
+              icon: _liveLoading
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.trending_up_rounded, size: 18),
+              label: Text(
+                tr(_liveLoading ? 'zakat_live_loading' : 'zakat_live_prices'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (_liveStatus != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _liveStatus!,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: _liveFailed ? p.gold : p.muted,
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -399,13 +473,13 @@ class _ZakatScreenState extends State<ZakatScreen> {
           GlassSegment(
             value: 'gold',
             label: trf('zakat_nisab_gold', {
-              'g': formatAmount(ZakatRules.nisabGoldGrams, 2),
+              'g': formatAmount(ZakatRules.nisabGoldGrams, 0),
             }),
           ),
           GlassSegment(
             value: 'silver',
             label: trf('zakat_nisab_silver', {
-              'g': formatAmount(ZakatRules.nisabSilverGrams, 2),
+              'g': formatAmount(ZakatRules.nisabSilverGrams, 0),
             }),
           ),
         ],

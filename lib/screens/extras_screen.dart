@@ -57,6 +57,14 @@ class ExtrasScreen extends StatelessWidget {
       Color(0xFFC9A45C),
       'calendar',
     ),
+    // Moon & Weather (2026-12-31): offline moon phase + live weather.
+    (
+      QubaGlyph.moon,
+      'moon_weather',
+      'moon_weather_desc',
+      Color(0xFFC9A45C),
+      'moon_weather',
+    ),
     // Islamic events countdown (2026-12-11).
     (
       QubaGlyph.moon,
@@ -131,9 +139,9 @@ class ExtrasScreen extends StatelessWidget {
 
   /// Row index ranges per section (into [_rows]).
   static const _sections = [
-    ('extras_everyday', 0, 14),
-    ('extras_study', 14, 18),
-    ('extras_more', 18, 21),
+    ('extras_everyday', 0, 15),
+    ('extras_study', 15, 19),
+    ('extras_more', 19, 22),
   ];
 
   @override

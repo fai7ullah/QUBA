@@ -30,7 +30,7 @@ void main() {
       final r = ZakatResult.compute(i);
       expect(r.totalAssets, 10000);
       expect(r.netWealth, 8000);
-      expect(r.nisab, closeTo(612.36, 1e-9));
+      expect(r.nisab, closeTo(595, 1e-9));
       expect(r.meetsNisab, isTrue);
       expect(r.due, closeTo(200, 1e-9));
     });
@@ -53,17 +53,17 @@ void main() {
       final i = ZakatInputs(currency: 'USD', cash: 8000, nisabBasis: 'gold')
         ..setPrices(gold: 100, silver: 1);
       final r = ZakatResult.compute(i);
-      expect(r.nisab, closeTo(8748, 1e-9));
+      expect(r.nisab, closeTo(8500, 1e-9));
       expect(r.meetsNisab, isFalse);
       expect(r.due, 0);
     });
 
     test('exactly at the nisab is due', () {
-      final i = ZakatInputs(currency: 'USD', cash: 612.36)
+      final i = ZakatInputs(currency: 'USD', cash: 595)
         ..setPrices(gold: 100, silver: 1);
       final r = ZakatResult.compute(i);
       expect(r.meetsNisab, isTrue);
-      expect(r.due, closeTo(15.309, 1e-9));
+      expect(r.due, closeTo(14.875, 1e-9));
     });
 
     test('debts larger than assets give negative net and nothing due', () {

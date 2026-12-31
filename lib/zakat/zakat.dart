@@ -553,9 +553,10 @@ String formatAmount(double amount, int decimals) {
 
 /// Zakat rules used by the calculator.
 class ZakatRules {
-  /// Nisab: 87.48 g of gold or 612.36 g of silver.
-  static const double nisabGoldGrams = 87.48;
-  static const double nisabSilverGrams = 612.36;
+  /// Nisab: 85 g of gold or 595 g of silver (owner-confirmed
+  /// 2026-12-31; user chooses gold or silver basis in the screen).
+  static const double nisabGoldGrams = 85;
+  static const double nisabSilverGrams = 595;
 
   /// Zakat rate: 2.5% (one fortieth).
   static const double rate = 0.025;
